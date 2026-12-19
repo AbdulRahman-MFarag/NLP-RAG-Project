@@ -69,7 +69,7 @@ def test_contract_schemas_enforce_fixed_vocabularies_and_ranges():
         DocGrade(relevant=True, score=1.1, reason="Invalid score.")
 
 
-def test_stub_graph_compiles_runs_and_exposes_mermaid(monkeypatch):
+def test_stub_graph_compiles_runs_and_exposes_mermaid(monkeypatch, fake_llm):
     from agentic_rag.retrieval import store
 
     class EmptyRetriever:
@@ -77,6 +77,11 @@ def test_stub_graph_compiles_runs_and_exposes_mermaid(monkeypatch):
             return []
 
     monkeypatch.setattr(store, "get_retriever", lambda **_kwargs: EmptyRetriever())
+    # The router (3.1) is the one node that calls a model; script its answer.
+    fake_llm.set([
+        RouterResult(route="retrieve", help_mode="explain", complexity="simple",
+                     is_follow_up=False, confidence=0.95, reason="test")
+    ])
     graph = build_graph()
     assert graph.get_graph().draw_mermaid()
 
