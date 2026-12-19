@@ -1,5 +1,6 @@
 from agentic_rag.evaluation.metrics import (
     accuracy,
+    compute_metrics,
     context_precision,
     hit_at_k,
     macro_f1,
@@ -28,3 +29,41 @@ def test_loop_and_latency_metrics():
         2: 1,
     }
     assert percentile([1, 2, 3, 4], 0.5) == 2.5
+
+
+def test_compute_metrics_groups_records_by_split():
+    records = [
+        {
+            "row_id": "qa-1",
+            "question": "in corpus",
+            "split": "in_corpus",
+            "route": "retrieve",
+            "retrieved": [{"doc_id": "doc-1", "section": "problem"}],
+            "latency_ms": 10,
+            "tokens": {"prompt": 4, "completion": 2},
+        },
+        {
+            "row_id": "qa-2",
+            "question": "held out",
+            "split": "held_out",
+            "route": "chat",
+            "retrieved": [],
+            "latency_ms": 20,
+            "tokens": {"prompt": 3, "completion": 1},
+        },
+    ]
+
+    metrics = compute_metrics(
+        records,
+        [{"row_id": "qa-1", "source_ids": ["doc-1"]}, {"row_id": "qa-2", "source_ids": []}],
+        [{"question": "in corpus", "route": "retrieve"}],
+    )
+
+    assert set(metrics["splits"]) == {"all", "in_corpus", "held_out"}
+    assert metrics["splits"]["in_corpus"]["retrieval"]["hit_at_5"] == 1
+    assert metrics["splits"]["held_out"]["retrieval"]["hit_at_5"] == 0
+    assert metrics["splits"]["all"]["latency"]["tokens"]["retrieve"] == {
+        "prompt": 4,
+        "completion": 2,
+        "cost": 0,
+    }

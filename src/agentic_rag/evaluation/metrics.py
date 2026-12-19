@@ -146,137 +146,144 @@ def token_summary(records: list[dict]) -> dict[str, dict[str, int]]:
     return {
         path: {
             "prompt": sum(record.get("tokens", {}).get("prompt", 0) for record in path_records),
-            "completion": sum(record.get("tokens", {}).get("completion", 0) for record in path_records),
+            "completion": sum(
+                record.get("tokens", {}).get("completion", 0) for record in path_records
+            ),
             "cost": 0,
         }
+        for path, path_records in grouped.items()
+    }
 
 
 def load_jsonl(path: str) -> list[dict]:
-        import json
-        from pathlib import Path
+    import json
+    from pathlib import Path
 
-        rows = []
-        with Path(path).open("r", encoding="utf-8") as handle:
-            for line in handle:
-                if line.strip():
-                    rows.append(json.loads(line))
-        return rows
+    rows = []
+    with Path(path).open("r", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                rows.append(json.loads(line))
+    return rows
 
 
 def group_by_split(records: list[dict]) -> dict[str, list[dict]]:
-        result: dict[str, list[dict]] = {"all": records}
-        for split in ("in_corpus", "held_out"):
-            result[split] = [record for record in records if record.get("split") == split]
-        return result
+    result: dict[str, list[dict]] = {"all": records}
+    for split in ("in_corpus", "held_out"):
+        result[split] = [record for record in records if record.get("split") == split]
+    return result
 
 
 def routing_metrics(records: list[dict], expected_rows: list[dict]) -> dict:
-        expected_by_question = {row["question"]: row for row in expected_rows}
-        classified = []
-        for record in records:
-            expected = expected_by_question.get(record.get("question"), {})
-            if expected:
-                classified.append({
+    expected_by_question = {row["question"]: row for row in expected_rows}
+    classified = []
+    for record in records:
+        expected = expected_by_question.get(record.get("question"), {})
+        if expected:
+            classified.append(
+                {
                     "question": record.get("question"),
                     "route": expected.get("route"),
                     "predicted_route": record.get("route"),
                     "borderline": expected.get("borderline", False),
-                })
-        return {
-            "route_accuracy": accuracy(
-                [row["predicted_route"] for row in classified],
-                [row["route"] for row in classified],
-            ),
-            "route_macro_f1": macro_f1(
-                [row["predicted_route"] for row in classified],
-                [row["route"] for row in classified],
-            ),
-            "borderline_accuracy": borderline_accuracy(classified),
-            "confusion": confusion_counts(classified),
-        }
+                }
+            )
+    return {
+        "route_accuracy": accuracy(
+            [row["predicted_route"] for row in classified],
+            [row["route"] for row in classified],
+        ),
+        "route_macro_f1": macro_f1(
+            [row["predicted_route"] for row in classified],
+            [row["route"] for row in classified],
+        ),
+        "borderline_accuracy": borderline_accuracy(classified),
+        "confusion": confusion_counts(classified),
+    }
 
 
 def retrieval_metrics(records: list[dict], qa_rows: list[dict]) -> dict:
-        qa_by_id = {row.get("row_id"): row for row in qa_rows}
-        hit = []
-        recall = []
-        reciprocal_ranks = []
-        precisions = []
-        for record in records:
-            row = qa_by_id.get(record.get("row_id"), {})
-            relevant = row.get("source_ids", [])
-            retrieved = [
-                item.get("chunk_id") or item.get("doc_id") or ""
-                for item in record.get("retrieved", [])
-            ]
-            hit.append(hit_at_k(retrieved, relevant, 5))
-            recall.append(recall_at_k(retrieved, relevant, 5))
-            reciprocal_ranks.append(mrr(retrieved, relevant))
-            precisions.append(context_precision(record.get("retrieved", []), relevant))
+    qa_by_id = {row.get("row_id"): row for row in qa_rows}
+    hit = []
+    recall = []
+    reciprocal_ranks = []
+    precisions = []
+    for record in records:
+        row = qa_by_id.get(record.get("row_id"), {})
+        relevant = row.get("source_ids", [])
+        retrieved = [
+            item.get("chunk_id") or item.get("doc_id") or ""
+            for item in record.get("retrieved", [])
+        ]
+        hit.append(hit_at_k(retrieved, relevant, 5))
+        recall.append(recall_at_k(retrieved, relevant, 5))
+        reciprocal_ranks.append(mrr(retrieved, relevant))
+        precisions.append(context_precision(record.get("retrieved", []), relevant))
 
-        def mean(values: list[float]) -> float:
-            return sum(values) / len(values) if values else 0.0
+    def mean(values: list[float]) -> float:
+        return sum(values) / len(values) if values else 0.0
 
-        hint_rows = {row["row_id"] for row in qa_rows if row.get("help_mode") == "hint"}
-        return {
-            "hit_at_5": mean(hit),
-            "recall_at_5": mean(recall),
-            "mrr": mean(reciprocal_ranks),
-            "context_precision": mean(precisions),
-            "solution_leak_in_retrieval": solution_leak_in_retrieval(records, hint_rows),
-        }
+    hint_rows = {row["row_id"] for row in qa_rows if row.get("help_mode") == "hint"}
+    return {
+        "hit_at_5": mean(hit),
+        "recall_at_5": mean(recall),
+        "mrr": mean(reciprocal_ranks),
+        "context_precision": mean(precisions),
+        "solution_leak_in_retrieval": solution_leak_in_retrieval(records, hint_rows),
+    }
 
 
 def compute_metrics(run_records: list[dict], qa_rows: list[dict], router_rows: list[dict]) -> dict:
-        return {
-            "splits": {
-                split: {
-                    "routing": routing_metrics(records, router_rows),
-                    "retrieval": retrieval_metrics(records, qa_rows),
-                    "loops": {
-                        "retry_distribution": retry_distribution(records),
-                        "grader_fixed_share": grader_fixed_share(records),
-                    },
-                    "latency": {
-                        "paths": path_latency(records),
-                        "nodes": node_latency(records),
-                        "tokens": token_summary(records),
-                    },
-                }
+    return {
+        "splits": {
+            split: {
+                "routing": routing_metrics(records, router_rows),
+                "retrieval": retrieval_metrics(records, qa_rows),
+                "loops": {
+                    "retry_distribution": retry_distribution(records),
+                    "grader_fixed_share": grader_fixed_share(records),
+                },
+                "latency": {
+                    "paths": path_latency(records),
+                    "nodes": node_latency(records),
+                    "tokens": token_summary(records),
+                },
+            }
+            for split, records in group_by_split(run_records).items()
+        }
+    }
 
 
 def run_metrics(run_id: str) -> dict:
-                import json
-                from pathlib import Path
+    import json
+    from pathlib import Path
 
-                runs_dir = Path("docs/results/runs")
-                records = load_jsonl(runs_dir / f"{run_id}.jsonl")
-                qa_rows = load_jsonl("data/eval/qa.jsonl")
-                router_rows = load_jsonl("data/eval/router.jsonl")
-                metrics = compute_metrics(records, qa_rows, router_rows)
-                output_dir = Path("docs/results")
-                output_dir.mkdir(parents=True, exist_ok=True)
-                (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-                figures_dir = output_dir / "figures"
-                figures_dir.mkdir(parents=True, exist_ok=True)
-                try:
-                    import matplotlib.pyplot as plt
+    runs_dir = Path("docs/results/runs")
+    records = load_jsonl(runs_dir / f"{run_id}.jsonl")
+    qa_rows = load_jsonl("data/eval/qa.jsonl")
+    router_rows = load_jsonl("data/eval/router.jsonl")
+    metrics = compute_metrics(records, qa_rows, router_rows)
+    output_dir = Path("docs/results")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    figures_dir = output_dir / "figures"
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        import matplotlib.pyplot as plt
 
-                    confusion = metrics["splits"]["all"]["routing"]["confusion"]
-                    labels = sorted(set(confusion) | {label for row in confusion.values() for label in row})
-                    matrix = [[confusion.get(expected, {}).get(predicted, 0) for predicted in labels] for expected in labels]
-                    fig, axis = plt.subplots(figsize=(6, 5))
-                    axis.imshow(matrix)
-                    axis.set_xticks(range(len(labels)), labels, rotation=45, ha="right")
-                    axis.set_yticks(range(len(labels)), labels)
-                    fig.tight_layout()
-                    fig.savefig(figures_dir / "confusion_matrix.png")
-                    plt.close(fig)
-                except ImportError:
-                    pass
-                return metrics
-                for split, records in group_by_split(run_records).items()
-            }
-        }
-        for path, path_records in grouped.items()
-    }
+        confusion = metrics["splits"]["all"]["routing"]["confusion"]
+        labels = sorted(set(confusion) | {label for row in confusion.values() for label in row})
+        matrix = [
+            [confusion.get(expected, {}).get(predicted, 0) for predicted in labels]
+            for expected in labels
+        ]
+        fig, axis = plt.subplots(figsize=(6, 5))
+        axis.imshow(matrix)
+        axis.set_xticks(range(len(labels)), labels, rotation=45, ha="right")
+        axis.set_yticks(range(len(labels)), labels)
+        fig.tight_layout()
+        fig.savefig(figures_dir / "confusion_matrix.png")
+        plt.close(fig)
+    except ImportError:
+        pass
+    return metrics
