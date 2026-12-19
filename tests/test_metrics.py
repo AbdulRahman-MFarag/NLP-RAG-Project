@@ -179,3 +179,24 @@ def test_metrics_command_writes_metrics_json_and_figures(tmp_path, monkeypatch):
 def test_run_command_says_the_harness_is_stage_8_1():
     with pytest.raises(SystemExit, match="8.1"):
         run_eval.main(["run"])
+
+
+def test_metrics_command_can_report_routing_alone(tmp_path, monkeypatch):
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(run_eval, "RUNS_DIR", runs)
+    run_eval.write_jsonl(runs / "router-1.jsonl", [{"id": "r1", "route": "chat", "help_mode": "explain"}])
+    router = tmp_path / "router.jsonl"
+    run_eval.write_jsonl(router, [{"id": "r1", "route": "chat", "help_mode": None, "borderline": False}])
+
+    run_eval.main(["metrics", "--router-run", "router-1", "--router-dataset", str(router),
+                   "--out", str(tmp_path / "out")])
+
+    written = json.loads((tmp_path / "out" / "metrics.json").read_text(encoding="utf-8"))
+    assert written["routing"]["route_accuracy"] == 1.0
+    assert "retrieval" not in written
+    assert not (tmp_path / "out" / "figures" / "latency_by_stage.png").exists()
+
+
+def test_metrics_command_needs_a_run_or_a_router_run():
+    with pytest.raises(SystemExit, match="router-run"):
+        run_eval.main(["metrics"])

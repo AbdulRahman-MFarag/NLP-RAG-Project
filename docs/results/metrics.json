@@ -1,0 +1,45 @@
+{
+  "run_id": null,
+  "graph": null,
+  "routing": {
+    "n": 60,
+    "route_accuracy": 1.0,
+    "help_mode_accuracy": 1.0,
+    "macro_f1": 1.0,
+    "borderline_accuracy": 1.0,
+    "confusion": {
+      "labels": [
+        "chat",
+        "out_of_scope",
+        "clarify",
+        "retrieve"
+      ],
+      "matrix": [
+        [
+          8,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          10,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          10,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          32
+        ]
+      ]
+    }
+  }
+}

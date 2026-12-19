@@ -2,6 +2,7 @@
 
     agentic-rag-eval routes                      # 8.2: router node over data/eval/router.jsonl
     agentic-rag-eval metrics <run_id>            # 8.2: metrics.json + figures for one run
+    agentic-rag-eval metrics --router-run <id>   # 8.2: routing metrics alone (no harness run needed)
     agentic-rag-eval run --graph agentic ...     # 8.1: the harness (not built yet)
 """
 
@@ -50,8 +51,10 @@ def command_routes(arguments: argparse.Namespace) -> None:
 
 
 def command_metrics(arguments: argparse.Namespace) -> None:
-    records = read_jsonl(RUNS_DIR / f"{arguments.run_id}.jsonl")
-    qa_rows = read_jsonl(Path(arguments.dataset))
+    if not arguments.run_id and not arguments.router_run:
+        raise SystemExit("Give a run id, --router-run, or both.")
+    records = read_jsonl(RUNS_DIR / f"{arguments.run_id}.jsonl") if arguments.run_id else []
+    qa_rows = read_jsonl(Path(arguments.dataset)) if records else []
     router_rows = router_predictions = None
     if arguments.router_run:
         router_rows = read_jsonl(Path(arguments.router_dataset))
@@ -61,10 +64,12 @@ def command_metrics(arguments: argparse.Namespace) -> None:
     out_dir = Path(arguments.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    figures.latency_breakdown_png(result["latency"]["all"]["paths"], out_dir / "figures" / "latency_by_stage.png")
+    if records:
+        figures.latency_breakdown_png(result["latency"]["all"]["paths"], out_dir / "figures" / "latency_by_stage.png")
     if "routing" in result:
         figures.confusion_matrix_png(result["routing"]["confusion"], out_dir / "figures" / "router_confusion.png")
-    print(f"Wrote {out_dir / 'metrics.json'} and figures for run {arguments.run_id}")
+    sources = ", ".join(filter(None, [arguments.run_id, arguments.router_run]))
+    print(f"Wrote {out_dir / 'metrics.json'} and figures from {sources}")
 
 
 def command_run(arguments: argparse.Namespace) -> None:
@@ -80,7 +85,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     routes.set_defaults(handler=command_routes)
 
     metric = commands.add_parser("metrics", help="compute metrics.json and figures for one run")
-    metric.add_argument("run_id", help="docs/results/runs/<run_id>.jsonl")
+    metric.add_argument("run_id", nargs="?", help="docs/results/runs/<run_id>.jsonl (from `run`, stage 8.1)")
     metric.add_argument("--dataset", default=str(EVAL_DIR / "qa.jsonl"))
     metric.add_argument("--router-run", help="predictions written by `routes`, e.g. router-20261219T120000Z")
     metric.add_argument("--router-dataset", default=str(EVAL_DIR / "router.jsonl"))

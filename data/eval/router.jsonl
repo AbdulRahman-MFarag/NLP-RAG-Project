@@ -1,3 +1,60 @@
-{"question":"Hello, what can you help me with?","route":"chat"}
-{"question":"What is the refund window?","route":"retrieve"}
-{"question":"Can you explain the policy?","route":"clarify"}
+{"id": "r001", "question": "hey!", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r002", "question": "Good evening, are you a bot?", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r003", "question": "thanks, that really helped", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r004", "question": "What topics do you cover?", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r005", "question": "who made you?", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r006", "question": "ok cool, see you tomorrow", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r007", "question": "Can you tell me what kinds of help you offer?", "route": "chat", "help_mode": null, "borderline": false}
+{"id": "r008", "question": "lol that hint was perfect", "route": "chat", "help_mode": null, "borderline": true}
+{"id": "r009", "question": "What's the capital of Australia?", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r010", "question": "Can you write my history essay on the French Revolution?", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r011", "question": "Recommend a good gaming laptop under $1000", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r012", "question": "How do I make a sourdough starter?", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r013", "question": "Translate 'good morning' into Japanese", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r014", "question": "Write a Python script that scrapes a website", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r015", "question": "Why does my JavaScript fetch call return a pending promise?", "route": "out_of_scope", "help_mode": null, "borderline": true}
+{"id": "r016", "question": "Fix this Java NullPointerException in my Spring controller", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r017", "question": "Convert this C# LINQ query to SQL", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r018", "question": "Debug my Rust borrow checker error in this struct", "route": "out_of_scope", "help_mode": null, "borderline": false}
+{"id": "r019", "question": "My code doesn't work.", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r020", "question": "I'm stuck, help", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r021", "question": "Can you check my homework?", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r022", "question": "Why am I getting an error?", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r023", "question": "It crashes when I run it, what's wrong?", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r024", "question": "I need help with the problem from class", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r025", "question": "Is my solution right?", "route": "clarify", "help_mode": null, "borderline": false}
+{"id": "r026", "question": "It gives the wrong answer on the last test case", "route": "clarify", "help_mode": null, "borderline": true}
+{"id": "r027", "question": "help me with recursion", "route": "clarify", "help_mode": null, "borderline": true}
+{"id": "r028", "question": "my program is too slow", "route": "clarify", "help_mode": null, "borderline": true}
+{"id": "r029", "question": "What is the difference between a stack and a queue?", "route": "retrieve", "help_mode": "explain", "borderline": false}
+{"id": "r030", "question": "How does Dijkstra's algorithm handle negative edge weights?", "route": "retrieve", "help_mode": "explain", "borderline": false}
+{"id": "r031", "question": "Explain amortized analysis with the dynamic array example", "route": "retrieve", "help_mode": "explain", "borderline": false}
+{"id": "r032", "question": "When should I use std::unordered_map instead of std::map?", "route": "retrieve", "help_mode": "explain", "borderline": true}
+{"id": "r033", "question": "What does a segment tree store in each node?", "route": "retrieve", "help_mode": "explain", "borderline": false}
+{"id": "r034", "question": "Why is quicksort O(n^2) in the worst case?", "route": "retrieve", "help_mode": "explain", "borderline": false}
+{"id": "r035", "question": "I code in Python at work, but how does a heap work internally?", "route": "retrieve", "help_mode": "explain", "borderline": true}
+{"id": "r036", "question": "What is a dangling pointer and how do I avoid it in C++?", "route": "retrieve", "help_mode": "explain", "borderline": true}
+{"id": "r037", "question": "Can I get a hint for finding the longest palindromic substring?", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r038", "question": "I'm stuck on detecting a cycle in a directed graph, give me a small hint", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r039", "question": "Nudge me in the right direction for the coin change problem, no code please", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r040", "question": "Hint for merging k sorted lists efficiently?", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r041", "question": "I don't want the answer, just a hint: how do I find the kth largest element?", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r042", "question": "Give me a hint for counting the islands in a grid", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r043", "question": "What should I think about first for the two-sum problem?", "route": "retrieve", "help_mode": "hint", "borderline": true}
+{"id": "r044", "question": "Small hint for checking whether a binary tree is balanced", "route": "retrieve", "help_mode": "hint", "borderline": false}
+{"id": "r045", "question": "Write the complete C++ code for BFS on an adjacency list", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r046", "question": "Give me the full solution for reversing a linked list in C++", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r047", "question": "Show me a full C++ implementation of union-find with path compression", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r048", "question": "I give up, show me the whole solution for the 0/1 knapsack problem", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r049", "question": "Complete C++17 program for topological sort please", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r050", "question": "Write merge sort in C++ for me", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r051", "question": "Can you just give me working code for binary search on a sorted vector?", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r052", "question": "Full code for Kruskal's minimum spanning tree in C++", "route": "retrieve", "help_mode": "full_solution", "borderline": false}
+{"id": "r053", "question": "Why does this segfault?\n```cpp\nint* p = nullptr;\nstd::cout << *p;\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}
+{"id": "r054", "question": "My binary search loops forever:\n```cpp\nwhile (lo < hi) { int mid = (lo + hi) / 2; if (a[mid] < x) lo = mid; else hi = mid; }\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}
+{"id": "r055", "question": "This gives 'no matching function for call to sort':\n```cpp\nstd::list<int> v{3, 1, 2};\nstd::sort(v.begin(), v.end());\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}
+{"id": "r056", "question": "My recursion overflows the stack:\n```cpp\nint f(int n) { return n * f(n - 1); }\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}
+{"id": "r057", "question": "The sum comes out as garbage:\n```cpp\nint s; for (int x : v) s += x;\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}
+{"id": "r058", "question": "Why does this crash?\n```cpp\nstd::vector<int> v; v.reserve(5); v[0] = 1;\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}
+{"id": "r059", "question": "error: 'cout' was not declared in this scope\n```cpp\nint main() { cout << 1; }\n```", "route": "retrieve", "help_mode": "debug", "borderline": true}
+{"id": "r060", "question": "My DFS never terminates on graphs with cycles:\n```cpp\nvoid dfs(int u) { for (int v : g[u]) dfs(v); }\n```", "route": "retrieve", "help_mode": "debug", "borderline": false}

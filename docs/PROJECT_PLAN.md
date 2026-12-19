@@ -65,8 +65,8 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 7.1 | Ziad | ✅ | #40, #41 | FastAPI SSE API, scripted fake mode, TestClient contract coverage; ADR: [SSE over WebSockets](decisions/7.1-sse-over-websockets.md). #41: node-event summaries no longer lag one step |
 | 7.2 | Omar | ✅ | #38, #41 | Next.js app on the real API: SSE client, useTutor hook, chat with C++ highlighting and [n] citations, trace panel, GSAP motion |
 | 7.3 | Abdulrahman | ✅ | #43 | Clarify, solution-gate and TA review panels; Playwright end-to-end tests |
-| 8.1 | Abdulrahman | 🟡 | - | Eval datasets started: router.jsonl 3 of 60 rows, qa.jsonl 1 of 40; harness not started |
-| 8.2 | Omar | 🟡 | #44 | Metrics code, figures and CLI done and tested; real numbers wait for 8.1's datasets and harness |
+| 8.1 | Abdulrahman | 🟡 | #44 | router.jsonl: 60 rows (written in #44 for 8.2's routing run). Still to do: qa.jsonl (1 placeholder of 40), held-out problems, leakage check, harness |
+| 8.2 | Omar | 🟡 | #44 | Metrics, figures and CLI done; routing results in (60/60, docs/results/routing.md). Retrieval, loop and latency numbers need 8.1's qa.jsonl + harness and NVIDIA embeddings |
 | 8.3 | Ziad | ⬜ | - | LLM judge, baseline comparison, RESULTS.md |
 | 9.1 | Abdulrahman | ⬜ | - | Docker and compose |
 | 9.2 | Ziad | ⬜ | - | README and architecture docs |

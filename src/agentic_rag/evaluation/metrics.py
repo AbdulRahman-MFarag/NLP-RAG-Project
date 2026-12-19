@@ -242,14 +242,13 @@ def compute_metrics(
     k: int = 4,
 ) -> dict:
     """All 8.2 metrics for one run, ready to be written as docs/results/metrics.json."""
-    rows_by_id = {row["id"]: row for row in qa_rows}
-    metrics = {
-        "run_id": records[0]["run_id"] if records else None,
-        "graph": records[0].get("graph") if records else None,
-        "retrieval": retrieval_metrics(records, rows_by_id, k),
-        "loops": loop_metrics(records),
-        "latency": latency_metrics(records),
-    }
+    metrics: dict = {"run_id": records[0]["run_id"] if records else None,
+                     "graph": records[0].get("graph") if records else None}
+    if records:  # retrieval, loops and latency need a harness run (8.1)
+        rows_by_id = {row["id"]: row for row in qa_rows}
+        metrics["retrieval"] = retrieval_metrics(records, rows_by_id, k)
+        metrics["loops"] = loop_metrics(records)
+        metrics["latency"] = latency_metrics(records)
     if router_rows is not None and router_predictions is not None:
         metrics["routing"] = routing_metrics(router_rows, router_predictions)
     return metrics
