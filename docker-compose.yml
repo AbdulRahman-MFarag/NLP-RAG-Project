@@ -1,0 +1,58 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Bare names pass through host overrides (e.g. FAKE_MODE=true docker compose up)
+      # without overriding .env when unset.
+      - FAKE_MODE
+      - CORS_ORIGINS
+      - INDEX_DIR=/app/data/index
+      - CHECKPOINT_PATH=/app/data/checkpoints/checkpoints.sqlite
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/index:/app/data/index:ro
+      - ./data/checkpoints:/app/data/checkpoints
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  index:
+    profiles: ["index"]
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - INDEX_DIR=/app/data/index
+    volumes:
+      - ./data/raw:/app/data/raw
+      - ./data/index:/app/data/index
+      - ./data/cache:/app/data/cache
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        python scripts/download_data.py
+        # Build outside the bind-mount root because save_atomically() renames index_dir.
+        agentic-rag-index --index-dir /tmp/index-build/index
+        cp -f /tmp/index-build/index/index.faiss /tmp/index-build/index/index.pkl /tmp/index-build/index/index_meta.json /app/data/index/
