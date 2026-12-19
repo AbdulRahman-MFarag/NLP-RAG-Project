@@ -176,3 +176,43 @@ def test_keeps_only_relevant_documents(fake_llm):
     assert [d.page_content for d in update["documents"]] == ["BFS uses a queue."]
     assert "How does BFS work?" in as_text(fake_llm.calls[0])
 ```
+
+### What the fakes do
+
+- **`FakeLLM`** returns scripted responses **in order**, one per call, and fails with a clear message when it runs out. That's how you script a loop: `fake_llm.set([fail, fail, pass])`.
+  - `.with_structured_output(Schema)` returns the same fake, so script Pydantic objects directly.
+  - `.batch([...])` uses one response per input.
+  - It works inside `ChatPromptTemplate | llm` chains.
+- **`FakeRetriever`** returns the same documents for every query. Each entry in `.calls` has the `query` plus the `k`, `exclude_sections`, `doc_types` and `search_type` the node asked for. Use it to check filters, e.g. that hint mode excludes `"solution"`.
+- **`make_chunk(text, **overrides)`** builds a `Document` with every `ChunkMetadata` key ([contract section 6](docs/CONTRACT.md)). Override what matters: `make_chunk("...", section="solution", doc_type="problem")`.
+- **`as_text(prompt)`** turns whatever a node sent (a string, a prompt value or a list of messages) into plain text for assertions.
+- **`rewrite_replies(count=None)`** gives one scripted reply per query rewrite (4.3). A full-graph run whose search finds nothing relevant (an empty `fake_retriever`) rewrites until the retry budget is spent, so script `[router_result, *rewrite_replies()]`.
+
+### Running tests
+
+```bash
+pytest -m "not live and not e2e"     # deterministic suite used in CI
+pytest tests/test_fakes.py -q        # one focused file
+pytest -m live                       # real API calls; needs LLM_API_KEY
+ruff check .
+```
+
+Name a test file after what it tests (for example, `tests/test_router.py`). Pipeline integration tests use the `tests/test_pipeline<N>.py` naming pattern. The pytest fixtures above are different from the API's `FAKE_MODE`: fixtures isolate unit tests, while API fake mode starts a scripted end-to-end app without a model key or index.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/agentic_rag/` | Python API, LangGraph workflow, retrieval, ingestion, evaluation |
+| `web/` | Next.js chat UI, trace panel, pause panels, and browser tests |
+| `data/problems/` | Team-authored C++ practice problems |
+| `data/eval/` | Routing and QA evaluation datasets; held-out data stays out of the index |
+| `data/sources.json` | Knowledge-source manifest and licence metadata |
+| `docs/` | Contracts, decisions, architecture, evaluation guidance, and results |
+| `tests/` | Python unit and pipeline tests with deterministic fixtures |
+
+Downloaded source files, generated indexes, environment secrets, and checkpoints are local runtime data; keep them out of commits.
+
+## Team
+
+Built by **Omar**, **Abdulrahman**, and **Ziad**.
