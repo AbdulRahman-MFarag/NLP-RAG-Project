@@ -58,3 +58,46 @@ Two bounded retry loops help recover from weak answers: insufficient retrieved e
 | Debug | “Why does this C++ loop skip the last element?” | Use the supplied code or error to explain the likely issue. |
 | Solution gate | “Show me a complete C++ solution for a segment tree range-sum query.” | Ask the learner to confirm before retrieving and preparing a full solution. |
 | TA review | Review the pending answer in the TA view. | Approve it or request a revision before it is delivered. |
+
+## Quickstart
+
+The backend requires Python 3.11 or 3.12. The live workflow also needs an API key, a downloaded knowledge base, and a built FAISS index. For a key-free UI walkthrough, use the scripted fake API mode instead.
+
+### Install the backend
+
+From the repository root, create and activate a virtual environment, then install the project:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+```
+
+On macOS or Linux, activate with `source .venv/bin/activate` and copy the environment file with `cp .env.example .env`.
+
+### Run the web app with scripted fakes
+
+Fake mode uses scripted model and retrieval responses; it needs neither an API key nor a vector index.
+
+1. In the repository root `.env`, set `FAKE_MODE=true`, then start the API:
+
+   ```powershell
+   agentic-rag-api
+   ```
+
+2. In a second terminal:
+
+   ```powershell
+   cd web
+   Copy-Item .env.example .env.local
+   npm install
+   npm run dev
+   ```
+
+   Open `http://localhost:3000`. On macOS or Linux, use `cp .env.example .env.local` instead of `Copy-Item`.
+
+The frontend reads the backend address from `NEXT_PUBLIC_API_URL` in `web/.env.local` (default: `http://localhost:8000`). For real provider-backed use, set `FAKE_MODE=false`, configure `LLM_API_KEY` in the root `.env`, download the sources with `python scripts/download_data.py`, build the index with `agentic-rag-index`, then start the API and web app as above.
+
+Docker Compose instructions are pending stage 9.1; this repository does not yet contain a Dockerfile or Compose configuration.
