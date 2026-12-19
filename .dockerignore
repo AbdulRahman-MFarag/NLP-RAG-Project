@@ -1,0 +1,42 @@
+# Version control and local secrets
+.git
+.github
+.gitignore
+.gitattributes
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Python environments and caches
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+*.egg-info
+build
+dist
+
+# Node / Next.js artifacts and test outputs
+node_modules
+web/node_modules
+web/.next
+web/test-results
+web/playwright-report
+
+# Data and generated outputs (raw downloads, eval sets, indexes, and checkpoints stay outside images)
+data/raw
+data/eval
+data/index
+data/cache
+data/checkpoints
+data/checkpoints.sqlite*
+docs/results/runs
+
+# Docs, notebooks, and tests not needed at runtime
+docs
+notebooks
+private
+tests
+tutoring NLP
