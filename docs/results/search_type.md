@@ -1,6 +1,6 @@
 # Similarity vs MMR search (stage 2.3)
 
-Index: `data/index` (nvidia/nemotron-3.5-embed-1b), k = 4, fetch_k = 40, MMR lambda_mult = 0.5. Questions: the 20 hand-labelled queries in `notebooks/omar/chunking/real_queries.json`. Script: `scripts/compare_search_types.py`.
+Index: `data/index` (nvidia/nemotron-3.5-embed-1b), k = 4, fetch_k = 40, MMR lambda_mult = 0.5. Questions: the 20 hand-labelled queries in `data/eval/retrieval_queries.json`. Script: `scripts/compare_search_types.py`.
 
 | search type | hit@4 | MRR | distinct documents in top 4 |
 |---|---:|---:|---:|

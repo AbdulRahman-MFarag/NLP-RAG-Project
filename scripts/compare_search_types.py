@@ -1,6 +1,6 @@
 """Compare similarity and MMR search on the real index (stage 2.3, plan step 6).
 
-Questions: the 20 hand-labelled queries in notebooks/omar/chunking/real_queries.json (each lists
+Questions: the 20 hand-labelled queries in data/eval/retrieval_queries.json (each lists
 the documents that answer it). For each search type, retrieve top_k chunks through
 store.get_retriever and score at the document level:
   hit@k     - share of questions with a relevant document among the k chunks
@@ -20,7 +20,7 @@ from agentic_rag.ingestion.clean import normalize_text
 from agentic_rag.retrieval.store import get_retriever
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-QUERIES_PATH = REPO_ROOT / "notebooks" / "omar" / "chunking" / "real_queries.json"
+QUERIES_PATH = REPO_ROOT / "data" / "eval" / "retrieval_queries.json"
 REPORT_PATH = REPO_ROOT / "docs" / "results" / "search_type.md"
 SEARCH_TYPES = ["similarity", "mmr"]
 
@@ -70,7 +70,7 @@ def main() -> None:
         "",
         f"Index: `{settings.index_dir}` ({settings.embed_model}), k = {settings.top_k}, "
         f"fetch_k = {settings.fetch_k}, MMR lambda_mult = 0.5. Questions: the {len(queries)} "
-        "hand-labelled queries in `notebooks/omar/chunking/real_queries.json`. "
+        "hand-labelled queries in `data/eval/retrieval_queries.json`. "
         "Script: `scripts/compare_search_types.py`.",
         "",
         f"| search type | {hit_key} | MRR | distinct documents in top {settings.top_k} |",

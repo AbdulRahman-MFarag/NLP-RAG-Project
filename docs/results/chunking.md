@@ -1,16 +1,16 @@
 # Chunking experiment (stage 2.2, plan step 6)
 
-Script: `notebooks/omar/chunking/chunking_experiment.py`. Queries and labels:
-`notebooks/omar/chunking/real_queries.json`. Raw outputs: `notebooks/omar/chunking/results/`
-(`chunking_results.csv`, `chunking_per_query_ranks.csv`, `chunking_mrr.png`).
+Script: `chunking_experiment.py` (Omar's local experiment script, not in the repository). Queries and labels:
+`data/eval/retrieval_queries.json`. Raw outputs: `docs/results/chunking/nvidia/` and
+`docs/results/chunking/minilm/` (`chunking_results.csv`, `chunking_per_query_ranks.csv`,
+`chunking_mrr.png`).
 
 ## Production-model re-run (2026-12-19)
 
 Embedding model `nvidia/nemotron-3.5-embed-1b` (production, 2048 dimensions, no chunk is
 truncated), corpus parsed after Ziad's parser fixes (PRs #17, #19). Raw outputs:
-`notebooks/omar/chunking/results/nvidia/`. Run:
-`python notebooks/omar/chunking/chunking_experiment.py --embedder nvidia` (about 19 minutes;
-cached vectors make a re-run fast).
+`docs/results/chunking/nvidia/`. Run with `chunking_experiment.py --embedder nvidia` (about 19
+minutes; cached vectors make a re-run fast).
 
 | chunk_size | embedded text | chunks | hit@1 | hit@5 | MRR |
 |---:|---|---:|---:|---:|---:|

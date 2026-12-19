@@ -10,6 +10,8 @@ data/index/
 data/checkpoints.sqlite*
 
 private/
+# Omar's local experiment workspace; its results and queries live in docs/results/ and data/eval/
+notebooks/omar/
 
 # Generated: never commit (avoids conflicts on files nobody edits by hand)
 data/cache/
