@@ -39,7 +39,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Progress tracker
 
-Last updated: 2026-12-19. 14 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Last updated: 2026-12-19. 15 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
 Update this table (and the mark on the stage heading) in the PR that finishes a stage.
 
 | Stage | Owner | Status | PRs | Notes |
@@ -60,7 +60,7 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 5.2 | Abdulrahman | ✅ | #15 | C++ syntax checker |
 | 5.3 | Omar | ⬜ | - | Answer grader and answer loop; needs 5.1 |
 | 6.1 | Omar | ✅ | #27 | SQLite checkpointer, graph_config, get_pending; build_graph() defaults to SQLite |
-| 6.2 | Abdulrahman | ⬜ | - | TA review, deliver, hint ladder; unblocked by 6.1 |
+| 6.2 | Abdulrahman | ✅ | #32 | TA review pause (approve / edit / revise), deliver raises hint_level after a hint |
 | 6.3 | Ziad | ⬜ | - | HITL and multi-turn test suite |
 | 7.1 | Ziad | ⬜ | - | FastAPI server with SSE |
 | 7.2 | Omar | ⬜ | - | Next.js shell, streaming client, trace panel |
@@ -843,7 +843,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 5. **Tests:** state persists across two `invoke`s on the same thread; separate threads are isolated; `get_pending` returns `None` when not paused.
 6. **ADR:** "SQLite checkpointer vs. memory vs. Postgres."
 
-### 6.2 Middle: Abdulrahman, TA review, deliver, hint ladder (Day 14–15) ⬜
+### 6.2 Middle: Abdulrahman, TA review, deliver, hint ladder (Day 14–15) ✅
 **Waits on:** 6.1 (*soft*; use `MemorySaver`), 5.3 (*soft*; the edge names are already in the skeleton). **Hands off:** the review pause and `deliver`, with `hint_level` moving up.
 
 1. **`nodes/review.py`:** build the payload from 3.4 using **only state reads** (rule 3.3 #4), then `interrupt(payload)`. On resume:
