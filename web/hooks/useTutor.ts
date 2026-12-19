@@ -18,6 +18,13 @@ export interface ChatMessage {
   sources?: SourceRef[];
   lowConfidence?: boolean;
   note?: boolean; // a short status line from the tutor (e.g. "waiting for the TA"), not an answer
+  mode?: string; // what kind of answer this is: "hint", "explain", "chat", "out of scope", ...
+}
+
+/** The label shown on an answer: the help mode for retrieve turns, otherwise the route. */
+function answerMode(summary: StateSummary): string | undefined {
+  if (summary.route === "retrieve") return summary.help_mode?.replace("_", " ");
+  return summary.route?.replace(/_/g, " ");
 }
 
 const THREAD_KEY = "tutor.threadId";
@@ -93,6 +100,7 @@ export function useTutor() {
             text: event.data.answer,
             sources: event.data.sources,
             lowConfidence: event.data.summary.low_confidence,
+            mode: answerMode(event.data.summary),
           });
           break;
         case "error":
