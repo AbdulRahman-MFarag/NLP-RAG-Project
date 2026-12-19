@@ -16,6 +16,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Contents
 
+- [Progress tracker](#progress-tracker)
 0. [How this plan works](#0-how-this-plan-works)
 1. [Pipeline map: who does what](#1-pipeline-map-who-does-what)
 2. [Datasets](#2-datasets)
@@ -33,6 +34,48 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 14. [Schedule: each person's order of work](#14-schedule-each-persons-order-of-work)
 15. [Report ownership](#15-report-ownership)
 16. [Contribution matrix](#16-contribution-matrix)
+
+---
+
+## Progress tracker
+
+Last updated: 2026-12-19. 9 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Update this table (and the mark on the stage heading) in the PR that finishes a stage.
+
+| Stage | Owner | Status | PRs | Notes |
+|---|---|---|---|---|
+| 1.1 | Ziad | ✅ | #2, #18 | Config and LLM factory; #18 switched the provider to the NVIDIA API (contract v1.3) |
+| 1.2 | Abdulrahman | ✅ | #1, #5 | State contract, schemas, node stubs, graph skeleton; #5 contract v1.1 |
+| 1.3 | Omar | ✅ | #4, #3 | Test fakes, CI, repo guardrails |
+| 2.1 | Ziad | ✅ | #7, #17, #19, #20 | Download and PDF parsing; parser fixes from the real-corpus checks; problem loading added in #22 |
+| 2.2 | Omar | ✅ | #10, #11, #12, #16, #21 | Clean, chunk, embed, FAISS index; chunking re-run with the production model |
+| 2.3 | Abdulrahman | ✅ | #13, #22 | Filtered retriever and baseline (#13); smoke test, failure list, pipeline test and similarity vs MMR (#22) |
+| 3.1 | Omar | ✅ | #24 | Router: 25 offline tests, 10/10 live questions |
+| 3.2 | Ziad | ⬜ | - | Clarify and solution-gate pauses; unblocked by 3.1 |
+| 3.3 | Abdulrahman | ⬜ | - | Chat/refusal node and routing integration; needs 3.2 |
+| 4.1 | Abdulrahman | ✅ | #14 | Retrieve node |
+| 4.2 | Ziad | ⬜ | - | Document grader |
+| 4.3 | Omar | ⬜ | - | Query rewriter and retrieval loop; needs 4.2 (can start on fakes) |
+| 5.1 | Ziad | ⬜ | - | Generator with 4 tutoring modes |
+| 5.2 | Abdulrahman | ✅ | #15 | C++ syntax checker |
+| 5.3 | Omar | ⬜ | - | Answer grader and answer loop; needs 5.1 |
+| 6.1 | Omar | ⬜ | - | SQLite checkpointer and thread lifecycle; unblocked |
+| 6.2 | Abdulrahman | ⬜ | - | TA review, deliver, hint ladder |
+| 6.3 | Ziad | ⬜ | - | HITL and multi-turn test suite |
+| 7.1 | Ziad | ⬜ | - | FastAPI server with SSE |
+| 7.2 | Omar | ⬜ | - | Next.js shell, streaming client, trace panel |
+| 7.3 | Abdulrahman | ⬜ | - | Pause panels and end-to-end tests |
+| 8.1 | Abdulrahman | 🟡 | - | Eval datasets started: router.jsonl 3 of 60 rows, qa.jsonl 1 of 40; harness not started |
+| 8.2 | Omar | ⬜ | - | Retrieval, routing and latency metrics |
+| 8.3 | Ziad | ⬜ | - | LLM judge, baseline comparison, RESULTS.md |
+| 9.1 | Abdulrahman | ⬜ | - | Docker and compose |
+| 9.2 | Ziad | ⬜ | - | README and architecture docs |
+| 9.3 | Omar | ⬜ | - | Report, demo video, release |
+
+| Dataset | Status | Notes |
+|---|---|---|
+| §2.2 Problem set | ✅ indexed / ⬜ held-out | 30 indexed problems in `data/problems/` (#22); the 6 held-out problems per person (`data/eval/heldout/`) are not written yet |
+| §2.3 Evaluation datasets | 🟡 | Built in 8.1: router.jsonl 3/60, qa.jsonl 1/40, judge_labels.jsonl not started |
 
 ---
 
@@ -376,7 +419,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** a fixed contract, a compiling end-to-end graph made of stubs, and CI with test fakes, so all later work runs in parallel. **Depends on:** the kickoff only.
 
-### 1.1 First: Ziad, config, dependencies, LLM factory (Day 1–2)
+### 1.1 First: Ziad, config, dependencies, LLM factory (Day 1–2) ✅
 **Waits on:** nothing. **Hands off:** `settings`, `llm.get_llm(role)`, `llm.get_embeddings()`, and a complete `pyproject.toml`.
 
 1. **One dependency PR for the whole project**, so nobody fights over `pyproject.toml` later:
@@ -409,7 +452,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** a fresh clone installs, and `python -c "from agentic_rag.llm import get_llm; get_llm('router')"` works.
 
-### 1.2 Middle: Abdulrahman, state contract, schemas, stubs, graph skeleton (Day 1–2)
+### 1.2 Middle: Abdulrahman, state contract, schemas, stubs, graph skeleton (Day 1–2) ✅
 **Waits on:** 1.1 *(soft: use the defaults until it's merged)*. **Hands off:** `GraphState`, `new_turn_input()`, every Pydantic schema, every node file as a stub, and a `build_graph()` that compiles.
 
 **Copy the Python from [`CONTRACT.md`](CONTRACT.md) §1–7 into `state.py`, `names.py`, `schemas.py`, `payloads.py`, `ingestion/metadata.py` and `errors.py`, and write `tests/test_contract.py` (CONTRACT.md §13).** The steps below are what that involves.
@@ -446,7 +489,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** the stub graph runs end to end, and both teammates have approved. **This PR blocks everyone, so merge it by Day 2.**
 
-### 1.3 Last: Omar, test fakes, CI, repo guardrails (Day 2–3)
+### 1.3 Last: Omar, test fakes, CI, repo guardrails (Day 2–3) ✅
 **Waits on:** 1.2 (hard), 1.1 (hard). **Hands off:** the `fake_llm`, `fake_retriever` and `fake_embeddings` fixtures, green CI, and branch protection.
 
 1. `tests/fakes.py`:
@@ -477,7 +520,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** turn about 2,100 book pages plus web docs into a clean, filtered, searchable FAISS index, and prove it with a single-pass RAG baseline. **Depends on:** pipeline 1.
 
-### 2.1 First: Ziad, download and parse (Day 2–6)
+### 2.1 First: Ziad, download and parse (Day 2–6) ✅
 **Waits on:** the kickoff (the source list). **Hands off:** `load_all() -> list[Document]` with the metadata schema below, and book code wrapped in ```` ```cpp ```` fences.
 
 1. **Source manifest:** `data/sources.json`, one entry per source from 2.1: `id`, `title`, `url`, `licence`, `type` (`pdf` / `git-md` / `local-md`), `doc_type`, and for PDFs `skip_pages` (cover, table of contents, index, bibliography).
@@ -514,7 +557,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** `python scripts/download_data.py && python -c "from agentic_rag.ingestion.loaders import load_all; print(len(load_all()))"` works on a fresh clone.
 
-### 2.2 Middle: Omar, clean, chunk, embed, build index (Day 6–8)
+### 2.2 Middle: Omar, clean, chunk, embed, build index (Day 6–8) ✅
 **Waits on:** 2.1 (hard for real data; *soft* for starting, using `tests/data/`). **Hands off:** `data/index/` (`index.faiss`, `index.pkl`, `index_meta.json`), with every chunk carrying the metadata below.
 
 1. **Normalise** (`ingestion/clean.py`):
@@ -546,7 +589,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** `agentic-rag-index` builds the full index, and `index_meta.json` shows sensible counts for every source.
 
-### 2.3 Last: Abdulrahman, filtered retriever, baseline RAG, smoke test (Day 8–10)
+### 2.3 Last: Abdulrahman, filtered retriever, baseline RAG, smoke test (Day 8–10) ✅
 **Waits on:** 2.2 (hard). **Hands off:** `store.get_retriever(k, exclude_sections, doc_types)`, `build_baseline_graph()`, and the list of baseline failures.
 
 1. `retrieval/store.py`:
@@ -573,7 +616,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** understand every question before spending money on retrieval. **Depends on:** pipeline 1 (not 2).
 
-### 3.1 First: Omar, router (Day 4–6)
+### 3.1 First: Omar, router (Day 4–6) ✅
 **Waits on:** 1.2, 1.3. **Hands off:** `route`, `help_mode`, `complexity`, `is_follow_up`, `student_code`, `current_problem` and `hint_level` in state, plus `route_after_router`.
 
 1. **`ROUTER_PROMPT`:**
@@ -613,7 +656,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** all tests pass with the fakes, and the 10 live queries route correctly.
 
-### 3.2 Middle: Ziad, clarify and solution-gate pauses (Day 7–9)
+### 3.2 Middle: Ziad, clarify and solution-gate pauses (Day 7–9) ⬜
 **Waits on:** 3.1 (*soft* to start, using the fields from the contract; hard to merge, for the edge names). **Hands off:** three nodes that pause correctly, and their payloads (3.4).
 
 1. **Clarify is two nodes**, because of rule 3.3 #4:
@@ -631,7 +674,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** both pauses pause and resume in tests.
 
-### 3.3 Last: Abdulrahman, chat/refusal node and routing integration (Day 11–12)
+### 3.3 Last: Abdulrahman, chat/refusal node and routing integration (Day 11–12) ⬜
 **Waits on:** 3.1 and 3.2 (hard). **Hands off:** a complete routing pipeline with an integration test suite.
 
 1. **`nodes/chat.py`:**
@@ -649,7 +692,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** fetch the right material, judge it, and retry with a better query when it's bad. **Depends on:** pipelines 2 and 3.
 
-### 4.1 First: Abdulrahman, retrieve node (Day 10–11)
+### 4.1 First: Abdulrahman, retrieve node (Day 10–11) ✅
 **Waits on:** 2.3 (*soft* until merged; use `fake_retriever`), 3.1 (*soft*; the fields are in the contract). **Hands off:** `documents`, a deduplicated list ordered by score, with the metadata intact.
 
 1. **Build the query:**
@@ -672,7 +715,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** tests pass, and the node runs on the real index.
 
-### 4.2 Middle: Ziad, document grader (Day 11–12)
+### 4.2 Middle: Ziad, document grader (Day 11–12) ⬜
 **Waits on:** 4.1 (hard). **Hands off:** `documents` filtered to the relevant ones, and `doc_grade = {"passed", "score", "reason"}`.
 
 1. **`GRADE_DOCS_PROMPT`:** the question, the help mode, one passage, and a rubric: "relevant if it covers the same C++ concept, algorithm or error; partially relevant counts". The output is `DocGrade`.
@@ -688,7 +731,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** tests pass, and the latency numbers are recorded.
 
-### 4.3 Last: Omar, query rewriter, loop edge, loop tests (Day 12–13)
+### 4.3 Last: Omar, query rewriter, loop edge, loop tests (Day 12–13) ⬜
 **Waits on:** 4.2 (hard). **Hands off:** a working retrieval loop that ends in `generate`.
 
 1. **`REWRITE_PROMPT`:** gets the original question, `current_problem`, the previous query and **why it failed** (`doc_grade.reason`, `answer_grade.reason`, `reviewer_feedback`; whichever exist). It asks for a focused search query in C++ terms (e.g. "segfault" → "dangling pointer / out-of-bounds access").
@@ -713,7 +756,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** write the right *kind* of answer, check that its code compiles, and grade it before anyone sees it. **Depends on:** pipeline 4.
 
-### 5.1 First: Ziad, generator with 4 tutoring modes (Day 12–13)
+### 5.1 First: Ziad, generator with 4 tutoring modes (Day 12–13) ⬜
 **Waits on:** 4.1 (*soft*; uses `documents` from the contract). **Hands off:** `answer` (Markdown with `[n]` citations and ```` ```cpp ```` blocks), and `sources`.
 
 1. **Four prompts:**
@@ -733,7 +776,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 6. **Tests:** the right prompt for each mode; the hint level reaches the prompt; the retry reason is in the prompt; empty documents → no call; the low-confidence prefix.
 7. **ADR:** "Mode-specific prompts and the hint-ladder design."
 
-### 5.2 Middle: Abdulrahman, C++ compile checker (Day 12–13)
+### 5.2 Middle: Abdulrahman, C++ compile checker (Day 12–13) ✅
 **Waits on:** 5.1 (*soft*; it works on any text). **Hands off:** `code_check = {"ran", "ok", "errors"}`.
 
 1. **`tools/cpp_check.py`:**
@@ -759,7 +802,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
    - Mark the compiler tests `skipif(no g++)`.
 5. **ADR:** "Syntax-only compilation as a safe verifier."
 
-### 5.3 Last: Omar, answer grader, loop edge, loop tests (Day 14–15)
+### 5.3 Last: Omar, answer grader, loop edge, loop tests (Day 14–15) ⬜
 **Waits on:** 5.1 and 5.2 (hard). **Hands off:** a working answer loop that ends in `review` or `deliver`.
 
 1. **`nodes/grade_answer.py`:** three checks merged into `answer_grade`:
@@ -787,7 +830,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** durable pauses and multi-turn tutoring that survive a server restart. **Depends on:** pipelines 3 and 5.
 
-### 6.1 First: Omar, SQLite checkpointer and thread lifecycle (Day 9–10)
+### 6.1 First: Omar, SQLite checkpointer and thread lifecycle (Day 9–10) ⬜
 **Waits on:** pipeline 1. **Hands off:** `get_checkpointer()`, `graph_config(thread_id)` and `get_pending(graph, thread_id)`.
 
 1. **`graph/checkpoint.py`:**
@@ -800,7 +843,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 5. **Tests:** state persists across two `invoke`s on the same thread; separate threads are isolated; `get_pending` returns `None` when not paused.
 6. **ADR:** "SQLite checkpointer vs. memory vs. Postgres."
 
-### 6.2 Middle: Abdulrahman, TA review, deliver, hint ladder (Day 14–15)
+### 6.2 Middle: Abdulrahman, TA review, deliver, hint ladder (Day 14–15) ⬜
 **Waits on:** 6.1 (*soft*; use `MemorySaver`), 5.3 (*soft*; the edge names are already in the skeleton). **Hands off:** the review pause and `deliver`, with `hint_level` moving up.
 
 1. **`nodes/review.py`:** build the payload from 3.4 using **only state reads** (rule 3.3 #4), then `interrupt(payload)`. On resume:
@@ -812,7 +855,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 3. **`nodes/deliver.py`:** in hint mode return `hint_level + 1`. Trace: `deliver: sent (hint level now 2)`.
 4. **Tests:** all 3 decisions plus a malformed one; deliver increments only for hints; after `revise`, `reviewer_feedback` reaches `rewrite`.
 
-### 6.3 Last: Ziad, HITL and multi-turn test suite (Day 16–17)
+### 6.3 Last: Ziad, HITL and multi-turn test suite (Day 16–17) ⬜
 **Waits on:** 6.2 (hard), 3.2 (hard). **Hands off:** proof that every pause works, which the API (7.1) and the evaluation harness (8.1) rely on.
 
 `tests/test_pipeline6.py`, on the real graph with fakes:
@@ -833,7 +876,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** a streaming web app where you can watch the agent think. **Depends on:** pipeline 6.
 
-### 7.1 First: Ziad, FastAPI server with SSE streaming (Day 13–15)
+### 7.1 First: Ziad, FastAPI server with SSE streaming (Day 13–15) ⬜
 **Waits on:** 6.1 (*soft*; use `MemorySaver`). **Hands off:** the API in 3.5, running on port 8000, plus a fake mode.
 
 1. **`api/server.py`:**
@@ -862,7 +905,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** `curl -N -X POST localhost:8000/threads/<id>/messages -H "Content-Type: application/json" -d '{"question":"what is RAII?"}'` streams events live.
 
-### 7.2 Middle: Omar, Next.js shell, streaming client, trace panel (Day 16–19)
+### 7.2 Middle: Omar, Next.js shell, streaming client, trace panel (Day 16–19) ⬜
 **Waits on:** 7.1 (hard to finish; *soft* to start, since the contract is in 3.5). **Hands off:** the `useTutor()` hook and page slots where the pause panels plug in.
 
 1. **Scaffold PR first** (Day 16, so 7.3 can start):
@@ -890,7 +933,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 9. **CI:** add the `web` job (Node 20, `npm ci`, `npm run lint`, `npm run build`).
 10. **ADR:** "Thin streaming client + one hook, no global state library."
 
-### 7.3 Last: Abdulrahman, pause panels and end-to-end tests (Day 18–20)
+### 7.3 Last: Abdulrahman, pause panels and end-to-end tests (Day 18–20) ⬜
 **Waits on:** 7.2 (hard). **Hands off:** a complete, tested web app.
 
 1. **`ClarifyBox.tsx`** (`kind === "clarification"`): shows the original question and `clarifying_question`, a monospace textarea for code or errors, and "Send" → `resume({clarification})`. It's disabled while streaming.
@@ -913,7 +956,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** prove with numbers that the agentic graph beats single-pass RAG, and where. **Depends on:** pipelines 2 and 6, plus the problem set.
 
-### 8.1 First: Abdulrahman, eval datasets and run harness (datasets Day 3–11, harness Day 16–17)
+### 8.1 First: Abdulrahman, eval datasets and run harness (datasets Day 3–11, harness Day 16–17) 🟡
 **Waits on:** the indexed problem sets (Day 8) for the `in_corpus` rows, the held-out problems (Day 10) for the `held_out` rows, 2.2's index for the leakage check, and pipeline 6 for the harness (hard). **Hands off:** `data/eval/*.jsonl`, and `docs/results/runs/<run_id>.jsonl`, with one record per question.
 
 1. **`router.jsonl`** (60 rows):
@@ -948,7 +991,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 6. **CLI:** `agentic-rag-eval run --graph agentic --dataset qa [--split held_out]`.
 7. **Tests:** the harness on 3 rows in fake mode produces valid records, auto-resume handles every pause kind, the ladder mode produces 3 hints, and the leakage check fails on a planted duplicate.
 
-### 8.2 Middle: Omar, retrieval, routing and latency metrics (Day 20–22)
+### 8.2 Middle: Omar, retrieval, routing and latency metrics (Day 20–22) ⬜
 **Waits on:** 8.1 (hard). **Hands off:** `docs/results/metrics.json` and charts in `docs/results/figures/`.
 
 1. **`evaluation/metrics.py`**, pure functions over the run records:
@@ -960,7 +1003,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 2. **Unit tests** for each metric on tiny hand-made records.
 3. A CLI step, `agentic-rag-eval metrics <run_id>`.
 
-### 8.3 Last: Ziad, LLM-judge quality, baseline comparison, results (Day 21–23)
+### 8.3 Last: Ziad, LLM-judge quality, baseline comparison, results (Day 21–23) ⬜
 **Waits on:** 8.1 (hard), 8.2 (*soft*; shared file formats). **Hands off:** `docs/results/RESULTS.md`, the numbers used in the README, the report and your resumes.
 
 1. **Judge** (`evaluation/judge.py`): `llm.get_llm("judge")` with `JudgeResult`, at temperature 0, grading:
@@ -995,7 +1038,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** anyone can run it with one command and understand it in 2 minutes. **Depends on:** pipelines 7 and 8.
 
-### 9.1 First: Abdulrahman, Docker and compose (Day 21–23)
+### 9.1 First: Abdulrahman, Docker and compose (Day 21–23) ⬜
 **Waits on:** pipeline 7 (hard). **Hands off:** `docker compose up` runs the whole app.
 
 1. **`docker/api.Dockerfile`:**
@@ -1011,7 +1054,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 4. `.dockerignore` (exclude `data/raw`, `node_modules`, `.venv`).
 5. **Check:** `docker compose up` on a clean machine works, and fake mode works without any keys (`FAKE_MODE=true docker compose up`).
 
-### 9.2 Middle: Ziad, README and architecture docs (Day 18–20, Docker section after 9.1)
+### 9.2 Middle: Ziad, README and architecture docs (Day 18–20, Docker section after 9.1) ⬜
 **Waits on:** 9.1 (*soft*: write everything else first). **Hands off:** a README a recruiter can read in 2 minutes.
 
 1. **README order:**
@@ -1029,7 +1072,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 3. **`docs/graph_generated.md`:** the output of `build_graph().get_graph().draw_mermaid()`, so readers can see the code matches the design diagram.
 4. Replace the old refund-policy examples everywhere.
 
-### 9.3 Last: Omar, report, demo video, release (Day 23–25)
+### 9.3 Last: Omar, report, demo video, release (Day 23–25) ⬜
 **Waits on:** 8.3, 9.2 (hard), and everyone's report sections (section 15).
 
 1. Put the report PDF together from everyone's sections (Markdown → PDF with pandoc, or Google Docs), including the title page, the **contribution matrix** (section 16) and the screenshots.
