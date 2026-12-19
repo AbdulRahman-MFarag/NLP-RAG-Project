@@ -5,6 +5,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from agentic_rag.graph import names
+from agentic_rag.graph.checkpoint import get_checkpointer
 from agentic_rag.graph.nodes.baseline import (
     baseline_generate_node,
     baseline_retrieve_node,
@@ -43,6 +44,12 @@ def build_baseline_graph() -> CompiledStateGraph:
 def build_graph(
     checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph:
+    """The tutoring graph. Without a checkpointer it saves threads in SQLite (settings.checkpoint_path).
+
+    Every invoke then needs graph_config(thread_id); tests pass MemorySaver() explicitly.
+    """
+    if checkpointer is None:
+        checkpointer = get_checkpointer("sqlite")
     graph = StateGraph(GraphState)
     nodes = {
         names.ROUTER: router_node,

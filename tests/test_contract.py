@@ -1,7 +1,10 @@
 import pytest
 from pydantic import ValidationError
 
+from langgraph.checkpoint.memory import MemorySaver
+
 from agentic_rag.graph.builder import build_graph
+from agentic_rag.graph.checkpoint import graph_config
 from agentic_rag.graph.names import (
     CHECK_CODE,
     DELIVER,
@@ -82,10 +85,10 @@ def test_stub_graph_compiles_runs_and_exposes_mermaid(monkeypatch, fake_llm):
         RouterResult(route="retrieve", help_mode="explain", complexity="simple",
                      is_follow_up=False, confidence=0.95, reason="test")
     ])
-    graph = build_graph()
+    graph = build_graph(checkpointer=MemorySaver())
     assert graph.get_graph().draw_mermaid()
 
-    result = graph.invoke(new_turn_input("Explain linked lists"))
+    result = graph.invoke(new_turn_input("Explain linked lists"), graph_config("contract"))
     trace_nodes = [
         line.split("#", maxsplit=1)[0].split(":", maxsplit=1)[0].strip()
         for line in result["trace"]

@@ -8,6 +8,7 @@ tutoring memory.
 from langgraph.checkpoint.memory import MemorySaver
 
 from agentic_rag.graph.builder import build_graph
+from agentic_rag.graph.checkpoint import graph_config
 from agentic_rag.graph.names import DELIVER, ROUTER
 from agentic_rag.graph.schemas import RouterResult
 from agentic_rag.graph.state import new_turn_input
@@ -21,7 +22,8 @@ def router_says(help_mode: str, is_follow_up: bool = False) -> RouterResult:
 def test_graph_runs_end_to_end_with_only_the_router_calling_a_model(fake_llm, fake_retriever):
     fake_llm.set([router_says("explain")])
 
-    result = build_graph().invoke(new_turn_input("Explain binary search"))
+    graph = build_graph(checkpointer=MemorySaver())
+    result = graph.invoke(new_turn_input("Explain binary search"), graph_config("student-1"))
 
     assert result["trace"][0].startswith(f"{ROUTER}:")
     assert result["trace"][-1].startswith(f"{DELIVER}:")
@@ -35,7 +37,7 @@ def test_new_question_in_same_thread_starts_fresh_trace_and_keeps_memory(
 ):
     fake_llm.set([router_says("hint"), router_says("hint", is_follow_up=True)])
     graph = build_graph(checkpointer=MemorySaver())
-    config = {"configurable": {"thread_id": "student-1"}}
+    config = graph_config("student-1")
 
     graph.invoke(new_turn_input("Give me a hint for two sum"), config)
     fake_retriever.calls.clear()
