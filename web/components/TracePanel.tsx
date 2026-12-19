@@ -1,33 +1,111 @@
 "use client";
 
+import { useRef } from "react";
+
 import type { Status } from "@/hooks/useTutor";
+import { enter, useGSAP } from "@/lib/motion";
 import type { PausePayload, Route, StateSummary } from "@/lib/types";
 
-const ROUTE_COLOURS: Record<Route, string> = {
-  chat: "bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100",
-  out_of_scope: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100",
-  clarify: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100",
-  retrieve: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100",
+// Plan 7.2 step 7: chat grey, out-of-scope red, clarify orange, retrieve blue.
+const ROUTE_COLOUR: Record<Route, string> = {
+  chat: "text-route-chat bg-route-chat",
+  out_of_scope: "text-route-out bg-route-out",
+  clarify: "text-route-clarify bg-route-clarify",
+  retrieve: "text-route-retrieve bg-route-retrieve",
 };
 
-function Badge({ label, value, className = "" }: { label: string; value: string; className?: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-zinc-500">{label}</span>
-      <span className={`rounded px-2 py-0.5 font-medium ${className}`}>{value}</span>
-    </div>
-  );
-}
+// Colour of the node name at the start of each trace line.
+const NODE_COLOUR: Record<string, string> = {
+  router: "text-accent",
+  retrieve: "text-route-retrieve",
+  grade_docs: "text-route-retrieve",
+  rewrite: "text-route-clarify",
+  generate: "text-text",
+  check_code: "text-ok",
+  grade_answer: "text-ok",
+  review: "text-route-clarify",
+  solution_gate: "text-route-clarify",
+  clarify: "text-route-clarify",
+  deliver: "text-ok",
+  chat: "text-route-chat",
+};
 
 /** Filled dots for the hints given so far, e.g. ●●○ for 2 of 3. */
 export function hintDots(level: number, max: number): string {
   return "●".repeat(Math.min(level, max)) + "○".repeat(Math.max(max - level, 0));
 }
 
-function codeCheckLabel(summary: StateSummary): string {
-  const check = summary.code_check;
-  if (!("ran" in check) || !check.ran) return "—";
-  return check.ok ? "✅" : "❌";
+function Cell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-line bg-panel/70 px-3 py-2">
+      <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-faint">{label}</div>
+      <div className="mt-1 text-sm">{children}</div>
+    </div>
+  );
+}
+
+function Instruments({ badges }: { badges: StateSummary }) {
+  const check = badges.code_check;
+  const code = !("ran" in check) || !check.ran ? "—" : check.ok ? "compiles" : "errors";
+  const codeColour = code === "compiles" ? "text-ok" : code === "errors" ? "text-bad" : "text-muted";
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <Cell label="Route">
+        {badges.route ? (
+          <span className={`inline-flex items-center gap-2 ${ROUTE_COLOUR[badges.route].split(" ")[0]}`}>
+            <span className={`h-2 w-2 rounded-full ${ROUTE_COLOUR[badges.route].split(" ")[1]}`} />
+            {badges.route.replace(/_/g, " ")}
+          </span>
+        ) : (
+          <span className="text-muted">—</span>
+        )}
+      </Cell>
+      <Cell label="Help mode">{badges.route === "retrieve" ? badges.help_mode?.replace("_", " ") : "—"}</Cell>
+      <Cell label="Hints">
+        <span className="font-mono tracking-[0.2em] text-accent">{hintDots(badges.hint_level, badges.max_hint_level)}</span>
+      </Cell>
+      <Cell label="Router confidence">
+        <div className="flex items-center gap-2">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(badges.route_confidence * 100)}%` }} />
+          </div>
+          <span className="font-mono text-xs">{badges.route_confidence.toFixed(2)}</span>
+        </div>
+      </Cell>
+      <Cell label="Retries">
+        <span className="font-mono">
+          {badges.retry_count} / {badges.max_retries}
+        </span>
+      </Cell>
+      <Cell label="Code check">
+        <span className={codeColour}>{code}</span>
+      </Cell>
+      {badges.low_confidence && (
+        <div className="col-span-2 rounded-lg border border-route-clarify/30 bg-route-clarify/10 px-3 py-2 text-xs text-route-clarify">
+          Low confidence: the answer is flagged for the student.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TraceLine({ line, index, latest }: { line: string; index: number; latest: boolean }) {
+  const [node, ...rest] = line.split(":");
+  const name = node.split(" ")[0];
+  return (
+    <li data-line={index} className="relative flex gap-3 pl-5">
+      <span
+        className={`absolute left-0 top-[7px] h-[7px] w-[7px] rounded-full border ${
+          latest ? "border-accent bg-accent shadow-[0_0_10px_var(--accent)]" : "border-line-strong bg-bg"
+        }`}
+      />
+      <span className="w-5 shrink-0 text-right text-faint">{index + 1}</span>
+      <span className="min-w-0 break-words">
+        <span className={NODE_COLOUR[name] ?? "text-text"}>{node}</span>
+        {rest.length > 0 && <span className="text-muted">:{rest.join(":")}</span>}
+      </span>
+    </li>
+  );
 }
 
 export function TracePanel({
@@ -43,46 +121,58 @@ export function TracePanel({
   status: Status;
   resumed: boolean;
 }) {
-  const waitingFor = pending?.kind === "review" ? "the TA" : "the student";
+  const root = useRef<HTMLDivElement>(null);
+  const shownLines = useRef(0);
+  const paused = Boolean(pending) && status === "paused";
+
+  // New trace lines slide in one by one; a cleared trace (a new question) starts over.
+  useGSAP(
+    () => {
+      if (trace.length < shownLines.current) shownLines.current = 0;
+      const fresh = trace.slice(shownLines.current).map((_, offset) => `[data-line="${shownLines.current + offset}"]`);
+      shownLines.current = trace.length;
+      if (fresh.length > 0) enter(fresh.join(","), { x: -8, y: 0, duration: 0.35 });
+    },
+    { dependencies: [trace], scope: root },
+  );
+  useGSAP(() => enter("[data-banner]", { y: -8, duration: 0.3 }), { dependencies: [paused, resumed], scope: root });
+
   return (
-    <div className="space-y-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">What the tutor is doing</h2>
+    <div ref={root} className="space-y-6">
+      <section>
+        <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[0.18em] text-faint">This turn</h2>
+        {badges ? (
+          <Instruments badges={badges} />
+        ) : (
+          <p className="text-sm text-muted">
+            Ask a question to see how it is routed, which help mode is chosen, and every step the tutor takes.
+          </p>
+        )}
+      </section>
 
-      {badges ? (
-        <div className="space-y-2">
-          {badges.route && (
-            <Badge label="Route" value={badges.route.replace("_", " ")} className={ROUTE_COLOURS[badges.route]} />
-          )}
-          {badges.help_mode && <Badge label="Help mode" value={badges.help_mode.replace("_", " ")} />}
-          <Badge label="Hints" value={hintDots(badges.hint_level, badges.max_hint_level)} />
-          <Badge label="Router confidence" value={badges.route_confidence.toFixed(2)} />
-          <Badge label="Retries" value={`${badges.retry_count} / ${badges.max_retries}`} />
-          <Badge label="Code check" value={codeCheckLabel(badges)} />
-          {badges.low_confidence && <Badge label="Confidence" value="low" className="bg-amber-100 text-amber-800" />}
-        </div>
-      ) : (
-        <p className="text-sm text-zinc-500">Ask a question to see the route, the help mode and every step.</p>
-      )}
-
-      {pending && status === "paused" && (
-        <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-          ⏸ Paused: waiting for {waitingFor}
+      {paused && (
+        <div data-banner className="rounded-lg border border-route-clarify/40 bg-route-clarify/10 px-3 py-2 text-sm text-route-clarify">
+          ⏸ Paused: waiting for {pending?.kind === "review" ? "the TA" : "the student"}
         </div>
       )}
       {!pending && resumed && status === "streaming" && (
-        <div className="rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:bg-green-950 dark:text-green-100">
+        <div data-banner className="rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm text-ok">
           ▶ Resumed
         </div>
       )}
 
-      <ol className="space-y-1 font-mono text-xs">
-        {trace.map((line, index) => (
-          <li key={index} className="flex gap-2">
-            <span className="w-5 shrink-0 text-right text-zinc-400">{index + 1}</span>
-            <span className="break-words">{line}</span>
-          </li>
-        ))}
-      </ol>
+      <section>
+        <h2 className="mb-3 font-mono text-[11px] uppercase tracking-[0.18em] text-faint">Steps</h2>
+        {trace.length === 0 ? (
+          <p className="font-mono text-xs text-faint">no steps yet</p>
+        ) : (
+          <ol className="relative space-y-2 font-mono text-xs leading-5 before:absolute before:bottom-1 before:left-[3px] before:top-2 before:w-px before:bg-line">
+            {trace.map((line, index) => (
+              <TraceLine key={index} line={line} index={index} latest={index === trace.length - 1} />
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }
