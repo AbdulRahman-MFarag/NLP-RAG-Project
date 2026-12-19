@@ -14,6 +14,8 @@ from pathlib import Path
 
 from agentic_rag.evaluation import figures, metrics
 from agentic_rag.evaluation.harness import run
+from agentic_rag.evaluation.judge import judge_run
+from agentic_rag.evaluation.results import render_results_report
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RESULTS_DIR = REPO_ROOT / "docs" / "results"
@@ -45,7 +47,15 @@ def route_rows(rows: list[dict]) -> list[dict]:
 
 
 def command_run(arguments: argparse.Namespace) -> None:
-    print(run(arguments.graph, arguments.dataset, arguments.split, arguments.limit))
+    print(
+        run(
+            arguments.graph,
+            arguments.dataset,
+            arguments.split,
+            arguments.limit,
+            fake_mode=arguments.fake,
+        )
+    )
 
 
 def command_routes(arguments: argparse.Namespace) -> None:
@@ -70,12 +80,89 @@ def command_metrics(arguments: argparse.Namespace) -> None:
     out_dir = Path(arguments.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "metrics.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    if records:
-        figures.latency_breakdown_png(result["latency"]["all"]["paths"], out_dir / "figures" / "latency_by_stage.png")
+    if records and any(
+        path.get("node_mean_ms")
+        for path in result["latency"]["all"]["paths"].values()
+    ):
+        figures.latency_breakdown_png(
+            result["latency"]["all"]["paths"],
+            out_dir / "figures" / "latency_by_stage.png",
+        )
     if "routing" in result:
         figures.confusion_matrix_png(result["routing"]["confusion"], out_dir / "figures" / "router_confusion.png")
     sources = ", ".join(filter(None, [arguments.run_id, arguments.router_run]))
     print(f"Wrote {out_dir / 'metrics.json'} and figures from {sources}")
+
+
+def command_judge(arguments: argparse.Namespace) -> None:
+    output = judge_run(
+        arguments.run_id,
+        dataset=arguments.dataset,
+        runs_dir=arguments.runs_dir,
+        fake_mode=arguments.fake,
+    )
+    print(f"Wrote {output}")
+
+
+def _read_or_judge_run(
+    run_id: str,
+    graph: str,
+    dataset: str,
+    runs_dir: Path,
+    fake_mode: bool,
+    force_judge: bool,
+) -> list[dict]:
+    judged_path = runs_dir / f"{run_id}.judged.jsonl"
+    if force_judge or not judged_path.is_file():
+        judge_run(
+            run_id,
+            dataset=dataset,
+            runs_dir=runs_dir,
+            fake_mode=fake_mode,
+        )
+    records = read_jsonl(judged_path)
+    if not records:
+        raise ValueError(f"Run {run_id!r} contains no records.")
+    if any(record.get("graph") != graph for record in records):
+        raise ValueError(f"Run {run_id!r} is not a {graph!r} graph run.")
+    return records
+
+
+def command_report(arguments: argparse.Namespace) -> None:
+    runs_dir = Path(arguments.runs_dir)
+    qa_rows = read_jsonl(Path(arguments.dataset))
+    agentic_records = _read_or_judge_run(
+        arguments.agentic_run,
+        "agentic",
+        arguments.dataset,
+        runs_dir,
+        arguments.fake_judge,
+        arguments.force_judge,
+    )
+    baseline_records = _read_or_judge_run(
+        arguments.baseline_run,
+        "baseline",
+        arguments.dataset,
+        runs_dir,
+        arguments.fake_judge,
+        arguments.force_judge,
+    )
+    labels_path = Path(arguments.labels)
+    labels = read_jsonl(labels_path) if labels_path.is_file() else []
+    metrics_path = Path(arguments.metrics)
+    metrics_json = json.loads(metrics_path.read_text(encoding="utf-8")) if metrics_path.is_file() else None
+    output = Path(arguments.out)
+    report = render_results_report(
+        agentic_records,
+        baseline_records,
+        qa_rows,
+        labels=labels,
+        metrics_json=metrics_json,
+        results_dir=output.parent,
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(report, encoding="utf-8")
+    print(f"Wrote {output}")
 
 
 def parse_arguments(argv: list[str]) -> argparse.Namespace:
@@ -87,6 +174,11 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     run_parser.add_argument("--dataset", default="data/eval/qa.jsonl")
     run_parser.add_argument("--split", choices=["in_corpus", "held_out"])
     run_parser.add_argument("--limit", type=int)
+    run_parser.add_argument(
+        "--fake",
+        action="store_true",
+        help="use scripted dependencies for CI; not quality evidence",
+    )
     run_parser.set_defaults(handler=command_run)
 
     routes = commands.add_parser("routes", help="run the router node over router.jsonl (stage 8.2)")
@@ -101,6 +193,37 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     metric.add_argument("--k", type=int, default=4, help="cut-off for hit@k and recall@k")
     metric.add_argument("--out", default=str(RESULTS_DIR))
     metric.set_defaults(handler=command_metrics)
+
+    judge_parser = commands.add_parser("judge", help="judge answers in one saved run (stage 8.3)")
+    judge_parser.add_argument("run_id")
+    judge_parser.add_argument("--dataset", default=str(EVAL_DIR / "qa.jsonl"))
+    judge_parser.add_argument("--runs-dir", default=str(RUNS_DIR))
+    judge_parser.add_argument(
+        "--fake",
+        action="store_true",
+        help="use the scripted judge for pipeline tests; not quality evidence",
+    )
+    judge_parser.set_defaults(handler=command_judge)
+
+    report = commands.add_parser("report", help="write the agentic-vs-baseline report (stage 8.3)")
+    report.add_argument("--agentic-run", required=True)
+    report.add_argument("--baseline-run", required=True)
+    report.add_argument("--dataset", default=str(EVAL_DIR / "qa.jsonl"))
+    report.add_argument("--runs-dir", default=str(RUNS_DIR))
+    report.add_argument("--labels", default=str(EVAL_DIR / "judge_labels.jsonl"))
+    report.add_argument("--metrics", default=str(RESULTS_DIR / "metrics.json"))
+    report.add_argument("--out", default=str(RESULTS_DIR / "RESULTS.md"))
+    report.add_argument(
+        "--fake-judge",
+        action="store_true",
+        help="use scripted judgments for pipeline tests; not quality evidence",
+    )
+    report.add_argument(
+        "--force-judge",
+        action="store_true",
+        help="overwrite any existing judged run sidecars",
+    )
+    report.set_defaults(handler=command_report)
     return parser.parse_args(argv)
 
 

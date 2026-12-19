@@ -28,7 +28,7 @@ def _jsonl(path: str | Path) -> list[dict]:
 def _auto_resume(row: dict, pending: dict) -> dict:
     kind = pending.get("kind")
     if kind == "solution_gate":
-        return {"choice": row.get("help_mode", "hint")}
+        return {"choice": "full" if row.get("help_mode") == "full_solution" else "hint"}
     if kind == "review":
         return {"action": "approve"}
     if kind == "clarification":
@@ -46,6 +46,7 @@ def _documents(state: dict) -> list[dict]:
             "section": metadata.get("section", ""),
             "doc_type": metadata.get("doc_type", ""),
             "rank": rank,
+            "text": metadata.get("display_text") or document.page_content,
         })
     return output
 
@@ -55,8 +56,9 @@ def run(
     dataset: str = "data/eval/qa.jsonl",
     split: str | None = None,
     limit: int | None = None,
+    fake_mode: bool = False,
 ) -> str:
-    """Run rows through a scripted fake runtime and write RunRecords."""
+    """Run rows with provider dependencies by default, or scripted fakes for CI."""
     if graph not in {"agentic", "baseline"}:
         raise ValueError("graph must be 'agentic' or 'baseline'")
     if split not in {None, "in_corpus", "held_out"}:
@@ -65,11 +67,14 @@ def run(
         raise ValueError("limit must be non-negative")
     if not Path(dataset).is_file():
         raise FileNotFoundError(dataset)
-    runtime = ScriptedFakeRuntime()
-    llm_get_llm = llm.get_llm
-    store_get_retriever = store.get_retriever
-    llm.get_llm = runtime.get_llm
-    store.get_retriever = runtime.get_retriever
+    if not isinstance(fake_mode, bool):
+        raise ValueError("fake_mode must be a bool.")
+    if fake_mode:
+        runtime = ScriptedFakeRuntime()
+        llm_get_llm = llm.get_llm
+        store_get_retriever = store.get_retriever
+        llm.get_llm = runtime.get_llm
+        store.get_retriever = runtime.get_retriever
 
     run_id = uuid.uuid4().hex[:12]
     output_dir = Path("docs/results/runs")
@@ -88,61 +93,71 @@ def run(
             for index, row in enumerate(rows):
                 thread_id = f"{run_id}-{index}"
                 config = graph_config(thread_id)
-                started = time.perf_counter()
-                node_latency: dict[str, float] = {}
-                trace = []
-                pauses = []
-                error = ""
-                values = {}
+                is_hint_ladder = (
+                    graph == "agentic"
+                    and row.get("split") == "held_out"
+                    and row.get("help_mode") == "hint"
+                )
+                questions = (
+                    [row["question"], "another hint", "another hint"]
+                    if is_hint_ladder
+                    else [row["question"]]
+                )
 
-                try:
-                    graph_input = (
-                        row["question"] if graph == "baseline"
-                        else new_turn_input(row["question"])
-                    )
-                    if graph == "baseline":
-                        values = compiled.invoke({"question": graph_input}, config)
-                    else:
-                        values = compiled.invoke(graph_input, config)
+                for turn, question in enumerate(questions, start=1):
+                    started = time.perf_counter()
+                    node_latency: dict[str, float] = {}
+                    pauses = []
+                    error = ""
+                    values = {}
 
-                        while pending := get_pending(compiled, thread_id):
-                            pauses.append(pending["kind"])
-                            resume_value = _auto_resume(row, pending)
-                            values = compiled.invoke(
-                                Command(resume=resume_value),
-                                config,
-                            )
-                except Exception as caught:
-                    error = f"{type(caught).__name__}: {caught}"
+                    try:
+                        if graph == "baseline":
+                            values = compiled.invoke({"question": question}, config)
+                        else:
+                            values = compiled.invoke(new_turn_input(question), config)
 
-                latency = (time.perf_counter() - started) * 1000
-                trace = list(values.get("trace", []))
-                record = {
-                    "run_id": run_id,
-                    "row_id": row.get("row_id", row.get("id", str(index))),
-                    "graph": graph,
-                    "split": row.get("split"),
-                    "turn": 1,
-                    "route": values.get("route"),
-                    "help_mode": values.get("help_mode"),
-                    "hint_level": values.get("hint_level", 0),
-                    "retry_count": values.get("retry_count", 0),
-                    "pauses_hit": pauses,
-                    "trace": trace,
-                    "retrieved": _documents(values),
-                    "answer": values.get("answer", ""),
-                    "sources": values.get("sources", []),
-                    "code_check": values.get("code_check", {}),
-                    "answer_grade": values.get("answer_grade", {}),
-                    "low_confidence": values.get("low_confidence", False),
-                    "latency_ms": latency,
-                    "node_latency_ms": node_latency,
-                    "tokens": {"prompt": 0, "completion": 0},
-                    "error": error,
-                }
-                handle.write(json.dumps(record, default=str) + "\n")
+                            while pending := get_pending(compiled, thread_id):
+                                pauses.append(pending["kind"])
+                                resume_value = _auto_resume(row, pending)
+                                values = compiled.invoke(
+                                    Command(resume=resume_value),
+                                    config,
+                                )
+                    except Exception as caught:
+                        error = f"{type(caught).__name__}: {caught}"
+
+                    latency = (time.perf_counter() - started) * 1000
+                    record = {
+                        "run_id": run_id,
+                        "row_id": row.get("row_id", row.get("id", str(index))),
+                        "graph": graph,
+                        "split": row.get("split"),
+                        "turn": turn,
+                        "route": values.get("route"),
+                        "help_mode": values.get("help_mode") or row.get("help_mode"),
+                        "hint_level": values.get("hint_level", 0),
+                        "retry_count": values.get("retry_count", 0),
+                        "pauses_hit": pauses,
+                        "trace": list(values.get("trace", [])),
+                        "retrieved": _documents(values),
+                        "answer": values.get("answer", ""),
+                        "sources": values.get("sources", []),
+                        "code_check": values.get("code_check", {}),
+                        "answer_grade": values.get("answer_grade", {}),
+                        "execution_mode": "scripted_fake" if fake_mode else "provider",
+                        "low_confidence": values.get("low_confidence", False),
+                        "latency_ms": latency,
+                        "node_latency_ms": node_latency,
+                        "tokens": {"prompt": 0, "completion": 0},
+                        "error": error,
+                    }
+                    handle.write(json.dumps(record, default=str) + "\n")
+                    if error:
+                        break
     finally:
-        llm.get_llm = llm_get_llm
-        store.get_retriever = store_get_retriever
+        if fake_mode:
+            llm.get_llm = llm_get_llm
+            store.get_retriever = store_get_retriever
 
     return run_id
