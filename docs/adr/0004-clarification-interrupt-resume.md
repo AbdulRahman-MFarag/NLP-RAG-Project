@@ -15,6 +15,9 @@ Use `make_clarifying_question` to generate and store the clarification question,
 then `ask_user` to emit the clarification interrupt and append the user's reply
 to the question on resume. The solution gate is a separate interrupt-only node.
 An unrecognized gate response defaults to hint mode.
+An empty or malformed clarification reply counts as an empty clarification
+(CONTRACT.md section 5): the question is left unchanged and the router, seeing that a
+clarifying question was already asked this turn, routes on instead of asking again.
 
 ## Consequences
 

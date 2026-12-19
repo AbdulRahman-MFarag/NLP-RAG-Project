@@ -96,3 +96,40 @@ def test_solution_gate_pause_resumes_safely(
 
     assert resumed["help_mode"] == expected_mode
     assert resumed["trace"][-1] == expected_trace
+
+
+# LangGraph itself rejects Command(resume={}) and Command(resume=None) before any node runs.
+@pytest.mark.parametrize(
+    "resume", [{"clarification": ""}, {"clarification": "   "}, {"clarification": 42}, "not a dict"]
+)
+def test_invalid_clarification_counts_as_empty_and_keeps_the_question(resume):
+    graph = _single_node_graph("ask_user", ask_user_node)
+    config = {"configurable": {"thread_id": "invalid-clarification"}}
+    graph.invoke({"question": "My code is broken.", "clarifying_question": "Which error?"}, config)
+
+    resumed = graph.invoke(Command(resume=resume), config)
+
+    assert resumed["clarification"] == ""
+    assert resumed["question"] == "My code is broken."
+    assert resumed["trace"][-1] == "clarify: no usable reply (treated as empty)"
+
+
+def test_full_graph_never_clarifies_twice_even_after_an_empty_reply(fake_llm, fake_retriever):
+    """router -> clarify -> pause -> empty reply -> router must route on, not ask again."""
+    from agentic_rag.graph.builder import build_graph
+    from agentic_rag.graph.checkpoint import get_pending, graph_config
+    from agentic_rag.graph.schemas import RouterResult
+
+    clarify = RouterResult(route="clarify", help_mode="debug", complexity="simple",
+                           is_follow_up=False, confidence=0.9, reason="no code")
+    fake_llm.set([clarify, AIMessage(content="Which error do you see?"), clarify])
+    graph = build_graph(checkpointer=MemorySaver())
+    config = graph_config("empty-reply")
+
+    graph.invoke({"question": "My code doesn't work"}, config)
+    result = graph.invoke(Command(resume={"clarification": ""}), config)
+
+    routers = [line for line in result["trace"] if line.startswith("router:")]
+    assert routers[-1].startswith("router: retrieve")
+    assert "already clarified" in routers[-1]
+    assert get_pending(graph, "empty-reply") is None

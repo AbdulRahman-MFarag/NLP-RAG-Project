@@ -64,7 +64,9 @@ def router_node(state: GraphState) -> dict:
     )
     result: RouterResult = llm.get_llm("router").with_structured_output(RouterResult).invoke(prompt)
 
-    route, notes = apply_guards(result, student_code, already_clarified=bool(state.get("clarification")))
+    # A clarifying question was asked this turn, even if the reply came back empty or invalid.
+    already_clarified = bool(state.get("clarification") or state.get("clarifying_question"))
+    route, notes = apply_guards(result, student_code, already_clarified)
     help_mode = result.help_mode
     is_follow_up = result.is_follow_up and bool(current_problem)  # nothing to follow up on otherwise
 

@@ -32,14 +32,12 @@ def ask_user_node(state: GraphState) -> dict:
         "clarifying_question": state["clarifying_question"],
     }
     response = interrupt(payload)
-    if not isinstance(response, Mapping):
-        raise TypeError("Clarification resume value must be a mapping.")
-    clarification = response.get("clarification")
-    if not isinstance(clarification, str):
-        raise TypeError("Clarification resume value must contain a string 'clarification'.")
-    clarification = clarification.strip()
+    clarification = response.get("clarification") if isinstance(response, Mapping) else None
+    clarification = clarification.strip() if isinstance(clarification, str) else ""
     if not clarification:
-        raise ValueError("Clarification response cannot be empty.")
+        # CONTRACT.md section 5: an invalid resume counts as an empty clarification. The router
+        # sees that a clarifying question was already asked this turn and does not ask again.
+        return {"clarification": "", "trace": ["clarify: no usable reply (treated as empty)"]}
     return {
         "clarification": clarification,
         "question": f"{state['question']}\n\n{clarification}",

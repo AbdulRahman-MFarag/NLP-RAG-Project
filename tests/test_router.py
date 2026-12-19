@@ -185,3 +185,11 @@ def test_trace_line_for_a_simple_route(fake_llm):
     state = run(fake_llm, router_says(route="out_of_scope", confidence=0.9))
 
     assert state["trace"] == ["router: out_of_scope (0.90)"]
+
+
+def test_never_clarifies_twice_when_the_reply_came_back_empty(fake_llm):
+    state = run(fake_llm, router_says(route="clarify"), clarifying_question="Which error do you see?",
+                clarification="")
+
+    assert state["route"] == "retrieve"
+    assert "already clarified" in state["trace"][0]

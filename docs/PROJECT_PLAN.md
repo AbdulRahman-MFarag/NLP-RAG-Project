@@ -39,7 +39,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Progress tracker
 
-Last updated: 2026-12-19. 9 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Last updated: 2026-12-19. 11 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
 Update this table (and the mark on the stage heading) in the PR that finishes a stage.
 
 | Stage | Owner | Status | PRs | Notes |
@@ -51,16 +51,16 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 2.2 | Omar | ✅ | #10, #11, #12, #16, #21 | Clean, chunk, embed, FAISS index; chunking re-run with the production model |
 | 2.3 | Abdulrahman | ✅ | #13, #22 | Filtered retriever and baseline (#13); smoke test, failure list, pipeline test and similarity vs MMR (#22) |
 | 3.1 | Omar | ✅ | #24 | Router: 25 offline tests, 10/10 live questions |
-| 3.2 | Ziad | ⬜ | - | Clarify and solution-gate pauses; unblocked by 3.1 |
-| 3.3 | Abdulrahman | ⬜ | - | Chat/refusal node and routing integration; needs 3.2 |
+| 3.2 | Ziad | ✅ | #26, #28 | Clarify and solution-gate pauses; #28 makes an invalid clarification reply count as empty (contract section 5) |
+| 3.3 | Abdulrahman | ⬜ | - | Chat/refusal node and routing integration; unblocked (3.1 and 3.2 are in) |
 | 4.1 | Abdulrahman | ✅ | #14 | Retrieve node |
 | 4.2 | Ziad | ⬜ | - | Document grader |
 | 4.3 | Omar | ⬜ | - | Query rewriter and retrieval loop; needs 4.2 (can start on fakes) |
 | 5.1 | Ziad | ⬜ | - | Generator with 4 tutoring modes |
 | 5.2 | Abdulrahman | ✅ | #15 | C++ syntax checker |
 | 5.3 | Omar | ⬜ | - | Answer grader and answer loop; needs 5.1 |
-| 6.1 | Omar | ⬜ | - | SQLite checkpointer and thread lifecycle; unblocked |
-| 6.2 | Abdulrahman | ⬜ | - | TA review, deliver, hint ladder |
+| 6.1 | Omar | ✅ | #27 | SQLite checkpointer, graph_config, get_pending; build_graph() defaults to SQLite |
+| 6.2 | Abdulrahman | ⬜ | - | TA review, deliver, hint ladder; unblocked by 6.1 |
 | 6.3 | Ziad | ⬜ | - | HITL and multi-turn test suite |
 | 7.1 | Ziad | ⬜ | - | FastAPI server with SSE |
 | 7.2 | Omar | ⬜ | - | Next.js shell, streaming client, trace panel |
@@ -656,7 +656,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** all tests pass with the fakes, and the 10 live queries route correctly.
 
-### 3.2 Middle: Ziad, clarify and solution-gate pauses (Day 7–9) ⬜
+### 3.2 Middle: Ziad, clarify and solution-gate pauses (Day 7–9) ✅
 **Waits on:** 3.1 (*soft* to start, using the fields from the contract; hard to merge, for the edge names). **Hands off:** three nodes that pause correctly, and their payloads (3.4).
 
 1. **Clarify is two nodes**, because of rule 3.3 #4:
@@ -830,7 +830,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Goal:** durable pauses and multi-turn tutoring that survive a server restart. **Depends on:** pipelines 3 and 5.
 
-### 6.1 First: Omar, SQLite checkpointer and thread lifecycle (Day 9–10) ⬜
+### 6.1 First: Omar, SQLite checkpointer and thread lifecycle (Day 9–10) ✅
 **Waits on:** pipeline 1. **Hands off:** `get_checkpointer()`, `graph_config(thread_id)` and `get_pending(graph, thread_id)`.
 
 1. **`graph/checkpoint.py`:**
