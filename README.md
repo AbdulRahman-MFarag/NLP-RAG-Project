@@ -16,3 +16,19 @@ The evaluation pipeline and report generator are implemented. The provider-backe
 | Answer faithfulness | Pending real evaluation | Pending real evaluation |
 
 Fake-mode runs are for development and CI only; they are not quality evidence. See [the evaluation guide](docs/evaluation.md) and [the project results](docs/results/).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Student --> Web["Next.js tutor UI"]
+    Web <-->|"SSE / JSON API"| API["FastAPI"]
+    API --> Graph["LangGraph tutoring workflow"]
+    Graph <-->|"retrieve / search"| FAISS["FAISS vector index"]
+    Graph <-->|"chat / embeddings"| LLM["Configured LLM provider"]
+    Graph <-->|"thread checkpoints"| SQLite["SQLite"]
+    Graph --> Sources["Grounded answer with numbered citations"]
+    Sources --> Web
+```
+
+The UI streams graph events and shows the current trace. The graph routes each turn, retrieves and grades evidence when needed, and pauses on clarification, solution approval, or TA review. SQLite preserves workflow state by thread; FAISS stores the indexed knowledge base.
