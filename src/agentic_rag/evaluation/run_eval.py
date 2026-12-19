@@ -1,11 +1,105 @@
-"""Evaluation runner entry point."""
-import argparse
+"""`agentic-rag-eval`: the evaluation command line.
 
-def main():
-    parser = argparse.ArgumentParser(description="Run QA and path-level evaluation")
-    parser.add_argument("--dataset", default="data/eval/qa.jsonl")
-    args = parser.parse_args()
-    raise SystemExit(f"Evaluation runner is a scaffold. Implement graph invocation for {args.dataset}.")
+    agentic-rag-eval routes                      # 8.2: router node over data/eval/router.jsonl
+    agentic-rag-eval metrics <run_id>            # 8.2: metrics.json + figures for one run
+    agentic-rag-eval run --graph agentic ...     # 8.1: the harness (not built yet)
+"""
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from agentic_rag.evaluation import figures, metrics
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+RESULTS_DIR = REPO_ROOT / "docs" / "results"
+RUNS_DIR = RESULTS_DIR / "runs"
+EVAL_DIR = REPO_ROOT / "data" / "eval"
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line) for line in lines if line.strip()]
+
+
+def write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+
+def route_rows(rows: list[dict]) -> list[dict]:
+    """Run the router node on every row; one prediction per row id."""
+    from agentic_rag.graph.nodes.router import router_node  # imported late: it builds an LLM client
+
+    predictions = []
+    for row in rows:
+        result = router_node({"question": row["question"]})
+        predictions.append({"id": row["id"], "route": result["route"], "help_mode": result["help_mode"]})
+        print(f"{row['id']}: {result['trace'][0]}", flush=True)
+    return predictions
+
+
+def command_routes(arguments: argparse.Namespace) -> None:
+    rows = read_jsonl(Path(arguments.dataset))
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    output = RUNS_DIR / f"router-{stamp}.jsonl"
+    write_jsonl(output, route_rows(rows))
+    print(f"Wrote {output.relative_to(REPO_ROOT)}; pass --router-run {output.stem} to `metrics`.")
+
+
+def command_metrics(arguments: argparse.Namespace) -> None:
+    records = read_jsonl(RUNS_DIR / f"{arguments.run_id}.jsonl")
+    qa_rows = read_jsonl(Path(arguments.dataset))
+    router_rows = router_predictions = None
+    if arguments.router_run:
+        router_rows = read_jsonl(Path(arguments.router_dataset))
+        router_predictions = {p["id"]: p for p in read_jsonl(RUNS_DIR / f"{arguments.router_run}.jsonl")}
+    result = metrics.compute_metrics(records, qa_rows, router_rows, router_predictions, k=arguments.k)
+
+    out_dir = Path(arguments.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "metrics.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    figures.latency_breakdown_png(result["latency"]["all"]["paths"], out_dir / "figures" / "latency_by_stage.png")
+    if "routing" in result:
+        figures.confusion_matrix_png(result["routing"]["confusion"], out_dir / "figures" / "router_confusion.png")
+    print(f"Wrote {out_dir / 'metrics.json'} and figures for run {arguments.run_id}")
+
+
+def command_run(arguments: argparse.Namespace) -> None:
+    raise SystemExit("The evaluation harness (`run`) is stage 8.1 and is not built yet.")
+
+
+def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="agentic-rag-eval", description="Evaluate the tutor.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    routes = commands.add_parser("routes", help="run the router node over router.jsonl")
+    routes.add_argument("--dataset", default=str(EVAL_DIR / "router.jsonl"))
+    routes.set_defaults(handler=command_routes)
+
+    metric = commands.add_parser("metrics", help="compute metrics.json and figures for one run")
+    metric.add_argument("run_id", help="docs/results/runs/<run_id>.jsonl")
+    metric.add_argument("--dataset", default=str(EVAL_DIR / "qa.jsonl"))
+    metric.add_argument("--router-run", help="predictions written by `routes`, e.g. router-20261219T120000Z")
+    metric.add_argument("--router-dataset", default=str(EVAL_DIR / "router.jsonl"))
+    metric.add_argument("--k", type=int, default=4, help="cut-off for hit@k and recall@k")
+    metric.add_argument("--out", default=str(RESULTS_DIR))
+    metric.set_defaults(handler=command_metrics)
+
+    run = commands.add_parser("run", help="run a graph over a dataset (stage 8.1)")
+    run.add_argument("--graph", choices=["agentic", "baseline"], default="agentic")
+    run.add_argument("--dataset", default="qa")
+    run.add_argument("--split", choices=["in_corpus", "held_out"])
+    run.set_defaults(handler=command_run)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    arguments = parse_arguments(argv if argv is not None else sys.argv[1:])
+    arguments.handler(arguments)
+
 
 if __name__ == "__main__":
     main()
