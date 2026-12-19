@@ -32,3 +32,29 @@ flowchart LR
 ```
 
 The UI streams graph events and shows the current trace. The graph routes each turn, retrieves and grades evidence when needed, and pauses on clarification, solution approval, or TA review. SQLite preserves workflow state by thread; FAISS stores the indexed knowledge base.
+
+## Tutoring modes and learner control
+
+| Mode | What the tutor does |
+|---|---|
+| Explain | Teach a DSA concept using retrieved references and numbered citations. |
+| Hint | Give progressive, solution-safe guidance; problem solution sections are excluded from hint retrieval. |
+| Debug | Help diagnose submitted C++ code or an error message, then check generated code for syntax errors. |
+| Solution | Retrieve and prepare a complete solution only after the learner confirms the solution gate. |
+
+Three pauses keep the learner or TA in control: the tutor asks for clarification when a request is ambiguous, asks before revealing a full solution, and can wait for TA review before delivery. The review behavior is controlled by `REVIEW_ALL_ANSWERS`; full solutions and debug answers are reviewed even when that setting is disabled.
+
+Two bounded retry loops help recover from weak answers: insufficient retrieved evidence triggers a rewritten search, while an answer that fails grading can be revised and checked again. Both use the shared retry budget.
+
+## Example requests
+
+| Path | Example | Expected behavior |
+|---|---|---|
+| General chat | “Hi, what can you help me learn?” | Explain the tutor's supported DSA and C++ help. |
+| Out of scope | “What will the weather be in Cairo next year?” | Politely decline outside-scope requests without inventing an answer. |
+| Clarification | “Can you explain this algorithm?” | Ask which algorithm, then continue on the same thread. |
+| Explain | “Explain breadth-first search and when I should use it.” | Retrieve relevant material and answer with citations. |
+| Hint | “Give me the first hint for finding a shortest path in an unweighted graph.” | Offer a progressive hint without exposing a stored solution. |
+| Debug | “Why does this C++ loop skip the last element?” | Use the supplied code or error to explain the likely issue. |
+| Solution gate | “Show me a complete C++ solution for a segment tree range-sum query.” | Ask the learner to confirm before retrieving and preparing a full solution. |
+| TA review | Review the pending answer in the TA view. | Approve it or request a revision before it is delivered. |
