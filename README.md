@@ -65,6 +65,42 @@ Two bounded retry loops help recover from weak answers: insufficient retrieved e
 
 The backend requires Python 3.11 or 3.12. The live workflow also needs an API key, a downloaded knowledge base, and a built FAISS index. For a key-free UI walkthrough, use the scripted fake API mode instead.
 
+### Run with Docker Compose
+
+Install Docker Engine or Docker Desktop with the Compose plugin. The Compose setup builds separate API and web services; the web service waits for the API health check. The FAISS index and SQLite checkpoints stay in host directories, not in the container images.
+
+See the [Docker decision record](docs/decisions/9.1-docker.md) for the container layout and operational details.
+
+For a key-free walkthrough, no `.env` file or index is required:
+
+```bash
+FAKE_MODE=true docker compose up --build
+```
+
+In PowerShell, set the environment variable before starting Compose:
+
+```powershell
+$env:FAKE_MODE = "true"
+docker compose up --build
+```
+
+Open `http://localhost:3000`; the API is available at `http://localhost:8000`. The fake runtime is for development and demos, not evaluation evidence.
+
+For a real provider-backed run, create the root `.env` from `.env.example` and set `LLM_API_KEY`. Build the knowledge index with the one-off `index` profile, then start the app:
+
+```bash
+docker compose --profile index run --build --rm index
+docker compose up --build
+```
+
+The index service downloads the declared sources and builds the FAISS index into `data/index/`. It requires a working provider key and access to the embedding model. When re-indexing an already running app, restart the API so it reloads the index:
+
+```bash
+docker compose restart api
+```
+
+Stop the services with `Ctrl+C` or `docker compose down`; the bind-mounted index, raw source files, embedding cache, and checkpoints remain on the host. On Linux, create `data/index`, `data/raw`, `data/cache`, and `data/checkpoints` with write access for UID 10001 before running Compose. The web image build needs internet access to fetch the Google font used by the app. For a non-local browser address, set `NEXT_PUBLIC_API_URL` before building because Next.js embeds it into the web bundle.
+
 ### Install the backend
 
 From the repository root, create and activate a virtual environment, then install the project:
@@ -101,8 +137,6 @@ Fake mode uses scripted model and retrieval responses; it needs neither an API k
    Open `http://localhost:3000`. On macOS or Linux, use `cp .env.example .env.local` instead of `Copy-Item`.
 
 The frontend reads the backend address from `NEXT_PUBLIC_API_URL` in `web/.env.local` (default: `http://localhost:8000`). For real provider-backed use, set `FAKE_MODE=false`, configure `LLM_API_KEY` in the root `.env`, download the sources with `python scripts/download_data.py`, build the index with `agentic-rag-index`, then start the API and web app as above.
-
-Docker Compose instructions are pending stage 9.1; this repository does not yet contain a Dockerfile or Compose configuration.
 
 ## Knowledge base and source licences
 
