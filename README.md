@@ -101,3 +101,39 @@ Fake mode uses scripted model and retrieval responses; it needs neither an API k
 The frontend reads the backend address from `NEXT_PUBLIC_API_URL` in `web/.env.local` (default: `http://localhost:8000`). For real provider-backed use, set `FAKE_MODE=false`, configure `LLM_API_KEY` in the root `.env`, download the sources with `python scripts/download_data.py`, build the index with `agentic-rag-index`, then start the API and web app as above.
 
 Docker Compose instructions are pending stage 9.1; this repository does not yet contain a Dockerfile or Compose configuration.
+
+## Knowledge base and source licences
+
+The tutor retrieves algorithm and C++ material from the sources declared in [`data/sources.json`](data/sources.json). The manifest is the source of truth for URLs and licence/access terms.
+
+| Source | Content | Licence / access |
+|---|---|---|
+| [Competitive Programmer's Handbook](https://cses.fi/book/book.pdf) | Algorithms and data structures | Free PDF from the author; use permission confirmed by the project owner |
+| [Open Data Structures (C++ edition)](https://opendatastructures.org/ods-cpp.pdf) | Data structures and implementations | CC BY 2.5 |
+| [Alex's Anthology of Algorithms](https://github.com/alxli/algorithm-anthology) | Concise C++ algorithms | GPL-2.0 |
+| [cp-algorithms](https://github.com/cp-algorithms/cp-algorithms) | Algorithm explanations and C++ examples | CC BY-SA 4.0 |
+| [C++ Core Guidelines](https://github.com/isocpp/CppCoreGuidelines) | C++ programming guidance | Permissive licence; see the upstream repository |
+| Project problem set | Team-authored practice problems | Written by the project team |
+
+Respect the terms and notices of each upstream source. Downloaded documents and generated indexes are local data; do not commit them.
+
+## Evaluation
+
+The evaluation data lives in [`data/eval/`](data/eval/). Validate it and check that held-out material has not leaked into the index before running an evaluation:
+
+```bash
+python scripts/validate_eval_datasets.py data/eval/router.jsonl data/eval/qa.jsonl
+python scripts/check_heldout_leakage.py
+```
+
+Provider-backed graph runs use the configured LLM and index by default. Each run prints a run ID and records are saved under `docs/results/runs/`:
+
+```bash
+agentic-rag-eval run --graph agentic --dataset data/eval/qa.jsonl
+agentic-rag-eval run --graph baseline --dataset data/eval/qa.jsonl
+agentic-rag-eval metrics <RUN_ID> --dataset data/eval/qa.jsonl
+agentic-rag-eval judge <RUN_ID>
+agentic-rag-eval report --agentic-run <AGENTIC_RUN_ID> --baseline-run <BASELINE_RUN_ID>
+```
+
+Use `--fake` on `run` or `judge` only for CI and pipeline tests; scripted results are not quality evidence. For human calibration, two reviewers must label the same 30 evaluated responses, including at least 10 hint responses, as described in [`data/eval/README.md`](data/eval/README.md). Held-out problem files, real provider-backed runs, and the human labels are still outstanding, so the results table above remains pending.
