@@ -137,3 +137,42 @@ agentic-rag-eval report --agentic-run <AGENTIC_RUN_ID> --baseline-run <BASELINE_
 ```
 
 Use `--fake` on `run` or `judge` only for CI and pipeline tests; scripted results are not quality evidence. For human calibration, two reviewers must label the same 30 evaluated responses, including at least 10 hint responses, as described in [`data/eval/README.md`](data/eval/README.md). Held-out problem files, real provider-backed runs, and the human labels are still outstanding, so the results table above remains pending.
+
+## Testing with fakes
+
+Python tests never call a real model or the real index. Three fixtures from [`tests/conftest.py`](tests/conftest.py) replace them:
+
+| Fixture | Replaces | Gives you |
+|---|---|---|
+| `fake_llm` | `llm.get_llm(role)` (every role) | a `FakeLLM`: script responses with `.set([...])`, read prompts in `.calls` |
+| `fake_retriever` | `store.get_retriever(...)` | a `FakeRetriever`: set results with `.set([...])`, read searches in `.calls` |
+| `fake_embeddings` | `llm.get_embeddings()` | deterministic vectors (same text → same vector) |
+
+They work because nodes call `llm.get_llm(...)` and `store.get_retriever(...)` through the module ([contract section 3](docs/CONTRACT.md), node rule 3). If you write `from agentic_rag.llm import get_llm`, the fixture can't replace it and your test will try to reach the real API.
+
+### Example: a node test
+
+```python
+from fakes import as_text, make_chunk
+
+from agentic_rag.graph.nodes.grade_docs import grade_docs_node
+from agentic_rag.graph.schemas import DocGrade
+
+
+def test_keeps_only_relevant_documents(fake_llm):
+    fake_llm.set([
+        DocGrade(relevant=True, score=0.9, reason="Same algorithm."),
+        DocGrade(relevant=False, score=0.1, reason="Different topic."),
+    ])
+    state = {
+        "question": "How does BFS work?",
+        "help_mode": "explain",
+        "retry_count": 0,
+        "documents": [make_chunk("BFS uses a queue."), make_chunk("Heaps keep the minimum on top.")],
+    }
+
+    update = grade_docs_node(state)
+
+    assert [d.page_content for d in update["documents"]] == ["BFS uses a queue."]
+    assert "How does BFS work?" in as_text(fake_llm.calls[0])
+```
