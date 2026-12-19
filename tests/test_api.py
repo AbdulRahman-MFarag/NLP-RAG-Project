@@ -261,3 +261,16 @@ def test_streamed_graph_failure_is_logged_and_sent_as_error(monkeypatch, caplog)
     )
     assert sum(name in {"interrupt", "done", "error"} for name, _ in events) == 1
     assert thread_id in caplog.text
+
+
+def test_each_node_event_summary_includes_that_nodes_own_update():
+    """The router event must already show the route it chose (it used to lag one step behind)."""
+    with TestClient(create_app(fake_mode=True)) as client:
+        thread_id = client.post("/threads").json()["thread_id"]
+        response = client.post(f"/threads/{thread_id}/messages", json={"question": "hi"})
+
+    router_events = [data for event, data in _events(response.text) if event == "node" and data["node"] == "router"]
+    assert len(router_events) == 1
+    summary = router_events[0]["summary"]
+    assert summary["route"] == "chat"
+    assert summary["route_confidence"] > 0

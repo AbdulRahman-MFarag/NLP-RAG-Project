@@ -38,7 +38,10 @@ def graph_event_stream(graph: Any, thread_id: str, graph_input: Any) -> Iterator
                 return
 
             for node_name, update in updates.items():
-                values = graph.get_state(graph_config(thread_id)).values
+                # The stream yields a node's update before that step's checkpoint is saved, so the
+                # stored state is one step behind: apply this node's own update on top of it.
+                # (Every StateSummary field is a plain overwrite channel; the trace reducer is not used.)
+                values = {**graph.get_state(graph_config(thread_id)).values, **(update or {})}
                 trace_update = update.get("trace", [])
                 trace = trace_update[-1] if trace_update else ""
                 yield sse_frame(
