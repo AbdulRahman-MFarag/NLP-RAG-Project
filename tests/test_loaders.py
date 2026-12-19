@@ -2,10 +2,12 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
+
 from agentic_rag.ingestion.loaders import load_all
 
 
-def test_load_all_dispatches_pdf_and_excludes_problem_sources(tmp_path):
+def test_load_all_dispatches_pdf_and_problem_sources(tmp_path):
     raw_dir = tmp_path / "raw"
     pdf_dir = raw_dir / "ods"
     pdf_dir.mkdir(parents=True)
@@ -26,7 +28,7 @@ def test_load_all_dispatches_pdf_and_excludes_problem_sources(tmp_path):
                 {
                     "id": "problems",
                     "title": "Project problems",
-                    "url": "local/problems",
+                    "url": str(Path(__file__).parent / "data" / "problems"),
                     "licence": "Ours",
                     "type": "local-md",
                     "doc_type": "problem",
@@ -39,7 +41,7 @@ def test_load_all_dispatches_pdf_and_excludes_problem_sources(tmp_path):
     documents = load_all(sources_path=sources_path, raw_dir=raw_dir)
 
     assert documents
-    assert {document.metadata["source_id"] for document in documents} == {"ods"}
+    assert {document.metadata["source_id"] for document in documents} == {"ods", "problems"}
 
 
 def test_load_all_creates_one_markdown_document_per_article(tmp_path):
@@ -123,3 +125,55 @@ Rule body for functions.
         "F.2: A function should perform a single logical operation",
     ]
     assert all("Rule body" in document.page_content for document in documents)
+
+
+PROBLEMS_FIXTURE = Path(__file__).resolve().parent / "data" / "problems"
+
+
+def write_problem_source(tmp_path, problems_dir) -> Path:
+    sources_path = tmp_path / "sources.json"
+    sources_path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "problems",
+                    "title": "Project problems",
+                    "url": str(problems_dir),
+                    "licence": "Ours",
+                    "type": "local-md",
+                    "doc_type": "problem",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    return sources_path
+
+
+def test_problem_files_load_with_front_matter_metadata(tmp_path):
+    sources_path = write_problem_source(tmp_path, PROBLEMS_FIXTURE)
+
+    documents = load_all(sources_path=sources_path, raw_dir=tmp_path / "raw")
+
+    assert len(documents) == 1
+    metadata = documents[0].metadata
+    assert metadata["doc_type"] == "problem"
+    assert metadata["problem_id"] == "arrays-900"
+    assert metadata["title"] == "Running Maximum"
+    assert metadata["topic"] == "arrays"
+    assert metadata["difficulty"] == "easy"
+    assert len(metadata["doc_id"]) == 16
+    assert "## Solution" in documents[0].page_content
+
+
+def test_problem_file_with_bad_difficulty_is_rejected(tmp_path):
+    problems_dir = tmp_path / "problems"
+    problems_dir.mkdir()
+    (problems_dir / "bad.md").write_text(
+        "---\nid: bad-001\ntitle: Bad\ntopic: arrays\ndifficulty: impossible\n---\n## Statement\nx\n",
+        encoding="utf-8",
+    )
+    sources_path = write_problem_source(tmp_path, problems_dir)
+
+    with pytest.raises(ValueError, match="difficulty"):
+        load_all(sources_path=sources_path, raw_dir=tmp_path / "raw")
