@@ -1,7 +1,7 @@
 """Baseline RAG nodes for Pipeline 2 smoke testing."""
 
 from agentic_rag import llm
-from agentic_rag.retrieval.store import get_retriever
+from agentic_rag.retrieval import store
 
 
 BASELINE_PROMPT = (
@@ -11,7 +11,7 @@ BASELINE_PROMPT = (
 
 
 def baseline_retrieve_node(state: dict) -> dict:
-    documents = get_retriever().invoke(state["question"])
+    documents = store.get_retriever().invoke(state["question"])
     return {
         "documents": documents,
         "trace": [f"retrieve: {len(documents)} baseline docs"],

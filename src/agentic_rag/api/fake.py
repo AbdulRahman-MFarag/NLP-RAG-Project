@@ -72,6 +72,13 @@ def _student_question(prompt: str) -> str:
 def _router_result(prompt: str) -> RouterResult:
     question = _student_question(prompt)
     lowered = question.lower()
+    context = prompt.split("## Student message", 1)[0]
+    current_problem = ""
+    for line in context.splitlines():
+        if line.startswith("Current problem:"):
+            current_problem = line.split(":", 1)[1].strip()
+            break
+    is_follow_up = bool(current_problem and current_problem != "(none)" and "another hint" in lowered)
     if re.search(r"\b(hi|hello|hey|thanks|thank you)\b", lowered):
         route, help_mode = "chat", "explain"
     elif "my code doesn't work" in lowered or "help me with my assignment" in lowered:
@@ -86,7 +93,7 @@ def _router_result(prompt: str) -> RouterResult:
         route=route,
         help_mode=help_mode,
         complexity="simple",
-        is_follow_up=False,
+        is_follow_up=is_follow_up,
         confidence=0.99,
         reason="Scripted deterministic demo response.",
     )
@@ -146,6 +153,8 @@ class ScriptedStructuredLLM:
                 faithful=True,
                 relevant=True,
                 correct=True,
+                hint_useful=True,
+                hint_leaks=False,
                 reason="Scripted demo judgment.",
             )
         raise ValueError(f"Unsupported fake structured output schema: {self.schema.__name__}")

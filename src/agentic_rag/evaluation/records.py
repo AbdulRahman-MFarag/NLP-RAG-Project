@@ -1,6 +1,6 @@
 """Typed run records for evaluation."""
 
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from agentic_rag.graph.state import (
     AnswerGradeDict,
@@ -30,6 +30,7 @@ class RunRecord(TypedDict):
     sources: list[SourceRef]
     code_check: CodeCheck | dict
     answer_grade: AnswerGradeDict | dict
+    execution_mode: NotRequired[Literal["scripted_fake", "provider"]]
     low_confidence: bool
     latency_ms: float
     node_latency_ms: dict[str, float]
