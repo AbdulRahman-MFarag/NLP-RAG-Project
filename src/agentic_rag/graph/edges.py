@@ -29,9 +29,7 @@ def route_after_answer(state: GraphState) -> str:
     grade = state.get("answer_grade", {})
     if not grade.get("passed", False) and state.get("retry_count", 0) < settings.max_retries:
         return names.REWRITE
-    if state.get("help_mode") in ("full_solution", "debug") or getattr(
-        settings, "review_all_answers", True
-    ):
+    if state.get("help_mode") in ("full_solution", "debug") or settings.review_all_answers:
         return names.REVIEW
     return names.DELIVER
 
