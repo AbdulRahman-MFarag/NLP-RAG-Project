@@ -1,10 +1,11 @@
 """Pipeline 1 integration: config (1.1) + contract and stubs (1.2) + fakes (1.3).
 
-The graph must run end to end on the fakes. Since stage 3.1 the router is the one node that
-calls a model, so each turn scripts exactly one RouterResult; the other nodes are still stubs.
+The graph must run end to end on the fakes. Each turn scripts the router's RouterResult and,
+because the fake retriever finds nothing, one reply per query rewrite (4.3).
 A conversation thread must start every new question with a fresh trace while keeping its
 tutoring memory.
 """
+from fakes import rewrite_replies
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
@@ -20,8 +21,8 @@ def router_says(help_mode: str, is_follow_up: bool = False) -> RouterResult:
                         is_follow_up=is_follow_up, confidence=0.95, reason="test")
 
 
-def test_graph_runs_end_to_end_with_only_the_router_calling_a_model(fake_llm, fake_retriever):
-    fake_llm.set([router_says("explain")])
+def test_graph_runs_end_to_end_on_the_fakes(fake_llm, fake_retriever):
+    fake_llm.set([router_says("explain"), *rewrite_replies()])
 
     graph = build_graph(checkpointer=MemorySaver())
     result = graph.invoke(new_turn_input("Explain binary search"), graph_config("student-1"))
@@ -30,7 +31,7 @@ def test_graph_runs_end_to_end_with_only_the_router_calling_a_model(fake_llm, fa
     assert get_pending(graph, "student-1")["kind"] == "review"
     result = graph.invoke(Command(resume={"action": "approve"}), graph_config("student-1"))
     assert result["trace"][-1].startswith(f"{DELIVER}:")
-    assert len(fake_llm.calls) == 1
+    assert len(fake_llm.calls) == 1 + len(rewrite_replies())  # the router, then each rewrite
     assert fake_retriever.calls
 
 
@@ -38,7 +39,8 @@ def test_new_question_in_same_thread_starts_fresh_trace_and_keeps_memory(
     fake_llm,
     fake_retriever,
 ):
-    fake_llm.set([router_says("hint"), router_says("hint", is_follow_up=True)])
+    fake_llm.set([router_says("hint"), *rewrite_replies(), router_says("hint", is_follow_up=True),
+                  *rewrite_replies()])
     graph = build_graph(checkpointer=MemorySaver())
     config = graph_config("student-1")
 

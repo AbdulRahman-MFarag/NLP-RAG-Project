@@ -46,6 +46,7 @@ def test_keeps_only_relevant_documents(fake_llm):
 - **`FakeRetriever`** returns the same documents for every query. Each entry in `.calls` has the `query` plus the `k`, `exclude_sections`, `doc_types` and `search_type` the node asked for. Use it to check filters, e.g. that hint mode excludes `"solution"`.
 - **`make_chunk(text, **overrides)`** builds a `Document` with every `ChunkMetadata` key (CONTRACT.md §6). Override what matters: `make_chunk("...", section="solution", doc_type="problem")`.
 - **`as_text(prompt)`** turns whatever a node sent (a string, a prompt value or a list of messages) into plain text for assertions.
+- **`rewrite_replies(count=None)`** gives one scripted reply per query rewrite (4.3). A full-graph run whose search finds nothing relevant (an empty `fake_retriever`) rewrites until the retry budget is spent, so script `[router_result, *rewrite_replies()]`.
 
 ## Running tests
 

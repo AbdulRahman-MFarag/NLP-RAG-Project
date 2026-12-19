@@ -116,13 +116,15 @@ def test_invalid_clarification_counts_as_empty_and_keeps_the_question(resume):
 
 def test_full_graph_never_clarifies_twice_even_after_an_empty_reply(fake_llm, fake_retriever):
     """router -> clarify -> pause -> empty reply -> router must route on, not ask again."""
+    from fakes import rewrite_replies
+
     from agentic_rag.graph.builder import build_graph
     from agentic_rag.graph.checkpoint import get_pending, graph_config
     from agentic_rag.graph.schemas import RouterResult
 
     clarify = RouterResult(route="clarify", help_mode="debug", complexity="simple",
                            is_follow_up=False, confidence=0.9, reason="no code")
-    fake_llm.set([clarify, AIMessage(content="Which error do you see?"), clarify])
+    fake_llm.set([clarify, AIMessage(content="Which error do you see?"), clarify, *rewrite_replies()])
     graph = build_graph(checkpointer=MemorySaver())
     config = graph_config("empty-reply")
 

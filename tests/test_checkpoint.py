@@ -1,6 +1,7 @@
 """Checkpointer and thread lifecycle (stage 6.1)."""
 
 import pytest
+from fakes import rewrite_replies
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
@@ -78,7 +79,7 @@ def test_build_graph_defaults_to_sqlite(checkpoint_path, open_connections):
 def test_memory_persists_across_turns_and_the_trace_starts_fresh(
     checkpoint_path, open_connections, fake_llm, fake_retriever
 ):
-    fake_llm.set([router_says(), router_says(is_follow_up=True)])
+    fake_llm.set([router_says(), *rewrite_replies(), router_says(is_follow_up=True), *rewrite_replies()])
     graph = sqlite_graph(open_connections)
     config = graph_config("student-1")
 
@@ -91,7 +92,7 @@ def test_memory_persists_across_turns_and_the_trace_starts_fresh(
 
 
 def test_memory_survives_a_restart(checkpoint_path, open_connections, fake_llm, fake_retriever):
-    fake_llm.set([router_says()])
+    fake_llm.set([router_says(), *rewrite_replies()])
     before_restart = sqlite_graph(open_connections)
     before_restart.invoke(new_turn_input("Give me a hint for two sum"), graph_config("student-1"))
     before_restart.checkpointer.conn.close()
@@ -104,7 +105,7 @@ def test_memory_survives_a_restart(checkpoint_path, open_connections, fake_llm, 
 
 
 def test_threads_are_isolated(checkpoint_path, open_connections, fake_llm, fake_retriever):
-    fake_llm.set([router_says(), router_says()])
+    fake_llm.set([router_says(), *rewrite_replies(), router_says(), *rewrite_replies()])
     graph = sqlite_graph(open_connections)
 
     graph.invoke(new_turn_input("Hint for two sum"), graph_config("alice"))
@@ -120,7 +121,7 @@ def test_threads_are_isolated(checkpoint_path, open_connections, fake_llm, fake_
 def test_get_pending_is_none_for_a_finished_and_an_unknown_thread(
     checkpoint_path, open_connections, fake_llm, fake_retriever
 ):
-    fake_llm.set([router_says()])
+    fake_llm.set([router_says(), *rewrite_replies()])
     graph = sqlite_graph(open_connections)
     graph.invoke(new_turn_input("Hint for two sum"), graph_config("student-1"))
 

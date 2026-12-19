@@ -2,8 +2,10 @@
 from typing import Any, Literal
 
 from langchain_core.documents import Document
+from langchain_core.messages import AIMessage
 from langchain_core.prompt_values import PromptValue
 
+from agentic_rag.config import settings
 from agentic_rag.graph.state import DocType, Section
 
 
@@ -101,6 +103,17 @@ def make_chunk(text: str, **metadata: Any) -> Document:
         "display_text": text,
     }
     return Document(page_content=text, metadata={**defaults, **metadata})
+
+
+def rewrite_replies(count: int | None = None) -> list[AIMessage]:
+    """Scripted replies for the rewrite node (4.3), one per rewrite.
+
+    A full-graph run whose search finds nothing relevant rewrites the query until the shared retry
+    budget is spent, so it needs settings.max_retries of these after the router's response.
+    """
+    if count is None:
+        count = settings.max_retries
+    return [AIMessage(content=f"rewritten query {n}") for n in range(1, count + 1)]
 
 
 def as_text(prompt: Any) -> str:

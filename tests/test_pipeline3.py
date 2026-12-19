@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
+from fakes import rewrite_replies
 from langgraph.checkpoint.memory import MemorySaver
 
 from agentic_rag.graph.builder import build_graph
@@ -68,6 +69,9 @@ def test_20_routing_cases_through_real_compiled_graph(
         responses.append(SimpleNamespace(content="I can explain DSA concepts and C++ code."))
     if expected == "clarify":
         responses.append(SimpleNamespace(content="What problem or code should I use?"))
+    if expected == "retrieve":
+        # The fake retriever finds nothing, so the query is rewritten until retries run out (4.3).
+        responses += rewrite_replies()
     fake_llm.set(responses)
 
     initial = new_turn_input(question)

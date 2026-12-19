@@ -1,4 +1,5 @@
 import pytest
+from fakes import rewrite_replies
 from langgraph.types import Command
 from pydantic import ValidationError
 
@@ -71,10 +72,11 @@ def test_stub_graph_compiles_runs_and_exposes_mermaid(monkeypatch, fake_llm):
             return []
 
     monkeypatch.setattr(store, "get_retriever", lambda **_kwargs: EmptyRetriever())
-    # The router (3.1) is the one node that calls a model; script its answer.
+    # Script the router's answer (3.1) and one reply per query rewrite (4.3).
     fake_llm.set([
         RouterResult(route="retrieve", help_mode="explain", complexity="simple",
-                     is_follow_up=False, confidence=0.95, reason="test")
+                     is_follow_up=False, confidence=0.95, reason="test"),
+        *rewrite_replies(),  # nothing is retrieved, so the query is rewritten until retries run out
     ])
     graph = build_graph(checkpointer=MemorySaver())
     assert graph.get_graph().draw_mermaid()
