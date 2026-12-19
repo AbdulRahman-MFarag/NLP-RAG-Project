@@ -39,7 +39,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Progress tracker
 
-Last updated: 2026-12-19. 15 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Last updated: 2026-12-19. 16 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
 Update this table (and the mark on the stage heading) in the PR that finishes a stage.
 
 | Stage | Owner | Status | PRs | Notes |
@@ -54,14 +54,11 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 3.2 | Ziad | ✅ | #26, #28 | Clarify and solution-gate pauses; #28 makes an invalid clarification reply count as empty (contract section 5) |
 | 3.3 | Abdulrahman | ✅ | #29 | Chat node, template refusal, 20-case routing integration test and prompt-injection cases |
 | 4.1 | Abdulrahman | ✅ | #14 | Retrieve node |
-| 4.2 | Ziad | ⬜ | - | Document grader |
-| 4.3 | Omar | ⬜ | - | Query rewriter and retrieval loop; needs 4.2 (can start on fakes) |
-| 5.1 | Ziad | ✅ | - | Generator with 4 tutoring modes |
 | 4.2 | Ziad | ✅ | #30 | Batched per-document grading; latency benchmark in docs/decisions/4.2-document-grader.md |
 | 4.3 | Omar | ✅ | #31 | Query rewriter, shared retry budget, pipeline 4 integration test |
-| 5.1 | Ziad | ⬜ | - | Generator with 4 tutoring modes |
+| 5.1 | Ziad | ✅ | #33, #34 | Four mode prompts, numbered [n] sources, retry feedback; #34: debug without code answers from the error |
 | 5.2 | Abdulrahman | ✅ | #15 | C++ syntax checker |
-| 5.3 | Omar | ⬜ | - | Answer grader and answer loop; needs 5.1 |
+| 5.3 | Omar | 🟡 | - | Answer grader and answer loop; unblocked by 5.1 |
 | 6.1 | Omar | ✅ | #27 | SQLite checkpointer, graph_config, get_pending; build_graph() defaults to SQLite |
 | 6.2 | Abdulrahman | ✅ | #32 | TA review pause (approve / edit / revise), deliver raises hint_level after a hint |
 | 6.3 | Ziad | ⬜ | - | HITL and multi-turn test suite |
@@ -805,7 +802,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
    - Mark the compiler tests `skipif(no g++)`.
 5. **ADR:** "Syntax-only compilation as a safe verifier."
 
-### 5.3 Last: Omar, answer grader, loop edge, loop tests (Day 14–15) ⬜
+### 5.3 Last: Omar, answer grader, loop edge, loop tests (Day 14–15) 🟡
 **Waits on:** 5.1 and 5.2 (hard). **Hands off:** a working answer loop that ends in `review` or `deliver`.
 
 1. **`nodes/grade_answer.py`:** three checks merged into `answer_grade`:

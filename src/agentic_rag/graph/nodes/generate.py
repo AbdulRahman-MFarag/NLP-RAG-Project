@@ -12,6 +12,11 @@ from agentic_rag.graph.prompts.generate import (
 from agentic_rag.graph.state import GraphState, SourceRef
 
 
+NO_CODE_PLACEHOLDER = (
+    "// The student did not paste any code. Explain the most likely causes of the reported\n"
+    "// error, show what typically fixes each one, and ask the student to share the code."
+)
+
 _SOURCE_METADATA_FIELDS = (
     "chunk_id",
     "title",
@@ -119,10 +124,9 @@ def generate_node(state: GraphState) -> dict:
             raise ValueError(f"Hint generation requires a level from 0 to 2, got {hint_level!r}.")
         prompt_values["hint_level"] = hint_level
     if help_mode == "debug":
-        student_code = state.get("student_code", "")
-        if not student_code:
-            raise ValueError("Debug generation requires student code.")
-        prompt_values["student_code"] = student_code
+        # The router asks for the code once (clarify) but never twice, so a student who replied
+        # with only the error message reaches here without code: answer from the error instead.
+        prompt_values["student_code"] = state.get("student_code") or NO_CODE_PLACEHOLDER
         prompt_values["error"] = question
     prompt = prompt_templates[help_mode].format(**prompt_values)
     response = llm.get_llm("generator").invoke(prompt)

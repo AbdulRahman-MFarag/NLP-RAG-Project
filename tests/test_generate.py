@@ -225,17 +225,22 @@ def test_generate_debug_passes_student_code_and_reported_error(fake_llm):
     assert code in prompt
 
 
-def test_generate_debug_requires_student_code(fake_llm):
-    with pytest.raises(ValueError, match="requires student code"):
-        generate_node(
-            {
-                "question": "This crashes.",
-                "help_mode": "debug",
-                "documents": [make_chunk("Relevant context.")],
-            }
-        )
+def test_generate_debug_without_code_answers_from_the_error(fake_llm):
+    """Reached when the student answered the clarifying question with only the error message."""
+    fake_llm.set([AIMessage(content="A segfault usually means... Please share your code. [1]")])
 
-    assert fake_llm.calls == []
+    result = generate_node(
+        {
+            "question": "My code crashes\n\nSegmentation fault (core dumped)",
+            "help_mode": "debug",
+            "documents": [make_chunk("Relevant context.")],
+        }
+    )
+
+    prompt = as_text(fake_llm.calls[0])
+    assert "The student did not paste any code" in prompt
+    assert "Segmentation fault (core dumped)" in prompt
+    assert result["trace"] == ["generate: debug, 1 sources"]
 
 
 def test_generate_retry_includes_grade_review_and_compiler_feedback(fake_llm):
