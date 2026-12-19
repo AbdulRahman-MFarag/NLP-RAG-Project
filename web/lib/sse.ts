@@ -10,6 +10,20 @@ export class ApiError extends Error {
   }
 }
 
+/** Build an ApiError from a failed response, using FastAPI's {"detail": ...} message when present. */
+export async function errorFrom(response: Response): Promise<ApiError> {
+  const text = await response.text();
+  let message = text || response.statusText;
+  try {
+    const detail = JSON.parse(text)?.detail;
+    if (typeof detail === "string") message = detail;
+    else if (detail) message = JSON.stringify(detail); // 422 validation errors are a list
+  } catch {
+    // not JSON: keep the raw text
+  }
+  return new ApiError(response.status, message);
+}
+
 /** Parse one raw event block ("event: x\ndata: {...}") into an SSEEvent, or null if it has no data. */
 export function parseEventBlock(block: string): SSEEvent | null {
   let event = "message";
@@ -39,7 +53,7 @@ export async function streamSSE(
     signal,
   });
   if (!response.ok || !response.body) {
-    throw new ApiError(response.status, (await response.text()) || response.statusText);
+    throw await errorFrom(response);
   }
 
   const reader = response.body.getReader();
