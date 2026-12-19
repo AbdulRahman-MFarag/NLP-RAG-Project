@@ -120,6 +120,60 @@ def _load_markdown_source(source: dict[str, Any], source_dir: Path) -> list[Docu
     return documents
 
 
+_FRONT_MATTER = re.compile(r"\A---\s*\n(?P<fields>.*?)\n---\s*\n", re.DOTALL)
+_PROBLEM_FIELDS = ("id", "title", "topic", "difficulty")
+_DIFFICULTIES = {"easy", "medium", "hard"}
+
+
+def _parse_front_matter(path: Path, text: str) -> dict[str, str]:
+    """Read the simple `key: value` lines between the leading --- markers (no YAML dependency)."""
+    match = _FRONT_MATTER.match(text)
+    if match is None:
+        raise ValueError(f"Problem file has no --- front matter: {path}")
+    fields = {}
+    for line in match.group("fields").splitlines():
+        key, separator, value = line.partition(":")
+        if separator:
+            fields[key.strip()] = value.strip()
+    missing = [name for name in _PROBLEM_FIELDS if not fields.get(name)]
+    if missing:
+        raise ValueError(f"Problem file {path} is missing front matter fields: {', '.join(missing)}")
+    if fields["difficulty"] not in _DIFFICULTIES:
+        raise ValueError(f"Problem file {path}: difficulty must be easy, medium or hard")
+    return fields
+
+
+def _load_problem_source(source: dict[str, Any], repo_root: Path) -> list[Document]:
+    """One Document per problem file; the files are committed, so `url` is a repository path."""
+    problems_dir = repo_root / source["url"]  # an absolute url (used by tests) replaces repo_root
+    if not problems_dir.is_dir():
+        raise FileNotFoundError(f"Problem directory does not exist: {problems_dir}")
+
+    documents = []
+    for path in sorted(problems_dir.glob("*.md")):
+        text = path.read_text(encoding="utf-8").strip()
+        fields = _parse_front_matter(path, text)
+        relative_path = path.relative_to(problems_dir).as_posix()
+        digest = hashlib.sha1(f"{source['id']}{relative_path}".encode("utf-8")).hexdigest()[:16]
+        documents.append(
+            Document(
+                page_content=text,  # the chunker strips the front matter
+                metadata={
+                    "doc_id": digest,
+                    "source_id": source["id"],
+                    "title": fields["title"],
+                    "doc_type": "problem",
+                    "url": f"{source['url']}/{relative_path}",
+                    "licence": source["licence"],
+                    "problem_id": fields["id"],
+                    "topic": fields["topic"],
+                    "difficulty": fields["difficulty"],
+                },
+            )
+        )
+    return documents
+
+
 def load_all(
     source_ids: list[str] | None = None,
     sources_path: str | Path = SOURCES_PATH,
@@ -143,6 +197,7 @@ def load_all(
     documents = []
     for source in sources:
         if source["doc_type"] == "problem":
+            documents.extend(_load_problem_source(source, REPO_ROOT))
             continue
         source_dir = root / source["id"]
         if source["type"] == "pdf":

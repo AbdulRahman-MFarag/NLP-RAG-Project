@@ -43,5 +43,13 @@
     "type": "git-md",
     "doc_type": "guideline",
     "include": ["CppCoreGuidelines.md"]
+  },
+  {
+    "id": "problems",
+    "title": "Project problem set",
+    "url": "data/problems",
+    "licence": "Written by the project team",
+    "type": "local-md",
+    "doc_type": "problem"
   }
 ]
