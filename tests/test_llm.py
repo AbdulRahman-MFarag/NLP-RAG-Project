@@ -1,6 +1,10 @@
+import socket
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
+import requests
 
 from agentic_rag import llm
 from agentic_rag.config import NVIDIA_BASE_URL
@@ -19,6 +23,7 @@ class RecordingClient:
 
     def __init__(self, **options):
         self.options = options
+        self._client = SimpleNamespace(get_session_fn=requests.Session)  # like the real client
 
 
 def make_settings(provider: str, api_key: str = "test-key") -> SimpleNamespace:
@@ -102,3 +107,37 @@ def test_missing_api_key_gives_a_clear_error(monkeypatch):
         llm.get_llm("router")
     with pytest.raises(RuntimeError, match="LLM_API_KEY"):
         llm.get_embeddings()
+
+
+def test_chat_requests_time_out(monkeypatch):
+    monkeypatch.setattr(llm, "settings", make_settings("nvidia"))
+
+    assert llm.get_llm("generator").request_timeout == llm.REQUEST_TIMEOUT_SECONDS
+
+
+def test_nvidia_embeddings_sessions_time_out(monkeypatch):
+    monkeypatch.setattr(llm, "settings", make_settings("nvidia"))
+    monkeypatch.setattr(llm, "NVIDIAEmbeddings", RecordingClient)
+
+    session = llm.get_embeddings()._client.get_session_fn()
+
+    assert session.request.keywords["timeout"] == llm.REQUEST_TIMEOUT_SECONDS
+
+
+def test_a_server_that_never_answers_fails_fast_instead_of_hanging(monkeypatch):
+    """What the NVIDIA embedding endpoint did: accept the connection, then send nothing."""
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    accepted = []
+    threading.Thread(target=lambda: accepted.append(listener.accept()), daemon=True).start()
+    monkeypatch.setattr(llm, "REQUEST_TIMEOUT_SECONDS", 0.5)
+    embeddings = llm.with_request_timeout(RecordingClient())
+
+    started = time.monotonic()
+    with pytest.raises(requests.exceptions.Timeout):
+        embeddings._client.get_session_fn().post(f"http://127.0.0.1:{port}/v1/embeddings", json={})
+
+    assert time.monotonic() - started < 5
+    listener.close()

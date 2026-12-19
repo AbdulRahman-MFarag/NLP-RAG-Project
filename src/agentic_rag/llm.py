@@ -1,5 +1,5 @@
 """Factories for chat and embedding clients (NVIDIA API by default, OpenAI optional)."""
-from functools import cache
+from functools import cache, partial
 from typing import Literal
 
 from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
@@ -8,6 +8,10 @@ from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from agentic_rag.config import NVIDIA_BASE_URL, settings
 
 LLMRole = Literal["router", "grader", "generator", "judge"]
+
+# Longest a single model request may take before it fails. Without it a provider that accepts the
+# connection and never answers (seen on the NVIDIA embedding endpoint) hangs a turn forever.
+REQUEST_TIMEOUT_SECONDS = 60
 
 
 class ChatOpenAICompatible(ChatOpenAI):
@@ -21,6 +25,24 @@ class ChatOpenAICompatible(ChatOpenAI):
 
     def with_structured_output(self, schema=None, *, method="function_calling", **kwargs):
         return super().with_structured_output(schema, method=method, **kwargs)
+
+
+def with_request_timeout(embeddings: NVIDIAEmbeddings) -> NVIDIAEmbeddings:
+    """Give every HTTP request of an NVIDIAEmbeddings client a timeout.
+
+    The library posts with requests.Session and no timeout (its own `timeout` only limits the
+    polling after a 202), so wrap the session factory to pass REQUEST_TIMEOUT_SECONDS.
+    """
+    client = embeddings._client
+    make_session = client.get_session_fn
+
+    def session_with_timeout():
+        session = make_session()
+        session.request = partial(session.request, timeout=REQUEST_TIMEOUT_SECONDS)
+        return session
+
+    client.get_session_fn = session_with_timeout
+    return embeddings
 
 
 def _require_api_key(what: str) -> None:
@@ -50,6 +72,7 @@ def get_llm(role: LLMRole):
             base_url=settings.llm_base_url or NVIDIA_BASE_URL,
             temperature=temperature,
             max_retries=settings.llm_http_retries,
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
     return ChatOpenAI(
         model=model_by_role[role],
@@ -57,6 +80,7 @@ def get_llm(role: LLMRole):
         base_url=settings.llm_base_url,
         temperature=temperature,
         max_retries=settings.llm_http_retries,
+        timeout=REQUEST_TIMEOUT_SECONDS,
     )
 
 
@@ -67,15 +91,17 @@ def get_embeddings():
         # NVIDIAEmbeddings sends input_type="passage" for documents and "query" for questions,
         # which NVIDIA's retrieval models need. truncate="END" cuts over-long text instead of
         # failing. It asks the API which models exist when it is created, so it needs the network.
-        return NVIDIAEmbeddings(
+        embeddings = NVIDIAEmbeddings(
             model=settings.embed_model,
             api_key=settings.llm_api_key,
             base_url=settings.llm_base_url or NVIDIA_BASE_URL,
             truncate="END",
         )
+        return with_request_timeout(embeddings)
     return OpenAIEmbeddings(
         model=settings.embed_model,
         api_key=settings.llm_api_key,
         base_url=settings.llm_base_url,
         max_retries=settings.llm_http_retries,
+        timeout=REQUEST_TIMEOUT_SECONDS,
     )
