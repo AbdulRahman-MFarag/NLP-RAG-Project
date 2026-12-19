@@ -39,7 +39,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Progress tracker
 
-Last updated: 2026-12-19. 21 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Last updated: 2026-12-20. 21 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
 Update this table (and the mark on the stage heading) in the PR that finishes a stage.
 
 | Stage | Owner | Status | PRs | Notes |
@@ -65,9 +65,9 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 7.1 | Ziad | ✅ | #40, #41 | FastAPI SSE API, scripted fake mode, TestClient contract coverage; ADR: [SSE over WebSockets](decisions/7.1-sse-over-websockets.md). #41: node-event summaries no longer lag one step |
 | 7.2 | Omar | ✅ | #38, #41 | Next.js app on the real API: SSE client, useTutor hook, chat with C++ highlighting and [n] citations, trace panel, GSAP motion |
 | 7.3 | Abdulrahman | ✅ | #43 | Clarify, solution-gate and TA review panels; Playwright end-to-end tests |
-| 8.1 | Abdulrahman | 🟡 | #45 | In: router.jsonl (60), qa.jsonl (40), index guard, metadata leakage check, harness (scripted fake runtime only). Missing: held-out problem files, real doc_id source_ids, real-model harness runs |
+| 8.1 | Abdulrahman | 🟡 | #45 | In: router.jsonl (60), qa.jsonl (40), index guard, metadata leakage check, harness; provider-backed run mode added in 8.3. Missing: held-out problem files, real doc_id source_ids, recorded real-model runs |
 | 8.2 | Omar | 🟡 | #44 | Metrics, figures and CLI done; routing results in (docs/results/routing.md). Retrieval, loop and latency numbers need full graph runs and NVIDIA embeddings |
-| 8.3 | Ziad | ⬜ | - | LLM judge, baseline comparison, RESULTS.md |
+| 8.3 | Ziad | 🟡 | - | Judge, bootstrap comparisons and report generator implemented; real runs, held-out gold solutions and human labels remain |
 | 9.1 | Abdulrahman | ⬜ | - | Docker and compose |
 | 9.2 | Ziad | ⬜ | - | README and architecture docs |
 | 9.3 | Omar | ⬜ | - | Report, demo video, release |
@@ -985,11 +985,11 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
    - one fresh thread per row
    - **auto-resume policy:** gate → the row's `help_mode`; review → approve; clarify → the row's `clarification` field if present, otherwise "no further details"
    - for each **node**, record a timestamp (from the stream), giving per-node latency
-   - per-row record: `run_id`, `row_id`, `split`, `route`, `help_mode`, `retry_count`, `pauses_hit`, `trace`, retrieved `chunk_id`s/`doc_id`s/sections, `answer`, `code_check`, `answer_grade`, total and per-node latency, token usage (from the LangChain callback), errors
+   - per-row record: `run_id`, `row_id`, `split`, `route`, `help_mode`, `retry_count`, `pauses_hit`, `trace`, retrieved `chunk_id`s/`doc_id`s/sections and text (for judging faithfulness), `answer`, `code_check`, `answer_grade`, execution mode, total and per-node latency, token usage (from the LangChain callback), errors
    - saves to `docs/results/runs/`
 5. **Hint ladders on held-out problems:** for each of the 8 held-out hint rows, the harness also runs a **3-turn ladder** in one thread ("hint" → "another hint" → "another hint") and records all three hints. 8.3 judges whether each level is useful and leak-free.
 6. **CLI:** `agentic-rag-eval run --graph agentic --dataset qa [--split held_out]`.
-7. **Tests:** the harness on 3 rows in fake mode produces valid records, auto-resume handles every pause kind, the ladder mode produces 3 hints, and the leakage check fails on a planted duplicate.
+7. **Tests:** the harness on 3 rows in fake mode produces valid records, auto-resume handles every pause kind, the ladder mode produces 3 hints, and the leakage check fails on a planted duplicate. `agentic-rag-eval run --fake` selects scripted fakes; without `--fake`, the harness uses the configured provider and index.
 
 ### 8.2 Middle: Omar, retrieval, routing and latency metrics (Day 20–22) 🟡
 **Waits on:** 8.1 (hard). **Hands off:** `docs/results/metrics.json` and charts in `docs/results/figures/`.
@@ -1003,7 +1003,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 2. **Unit tests** for each metric on tiny hand-made records.
 3. A CLI step, `agentic-rag-eval metrics <run_id>`.
 
-### 8.3 Last: Ziad, LLM-judge quality, baseline comparison, results (Day 21–23) ⬜
+### 8.3 Last: Ziad, LLM-judge quality, baseline comparison, results (Day 21–23) 🟡
 **Waits on:** 8.1 (hard), 8.2 (*soft*; shared file formats). **Hands off:** `docs/results/RESULTS.md`, the numbers used in the README, the report and your resumes.
 
 1. **Judge** (`evaluation/judge.py`): `llm.get_llm("judge")` with `JudgeResult`, at temperature 0, grading:
@@ -1011,6 +1011,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
    - **relevance:** does it answer the question?
    - **correctness:** does it agree with `gold_answer`?
    - **hint usefulness** (hint answers only): given the problem, the gold solution and the hint level, *"would this hint move a student one step closer to solving it, at the right level for hint N (approach → steps → pseudocode), without giving the answer away?"* → `hint_useful` and `hint_leaks`
+   - applies the existing five-line C++ hint leak rule even if the judge says the hint does not leak; baseline full solutions receive the same syntax check as agentic full solutions
 2. **Validate the judge:**
    - label 30 answers by hand in `judge_labels.jsonl`, **including at least 10 hints**, where you also label `human_hint_useful` (two of you label separately, then settle disagreements)
    - report agreement % and **Cohen's κ** between the judge and the humans, separately for faithfulness, correctness and hint usefulness
@@ -1029,8 +1030,10 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
    - hint-leak rate
    - compile rate of full solutions
    - faithfulness
-6. **`agentic-rag-eval report`** generates `docs/results/RESULTS.md`: tables, figures from 8.2, and 3 example traces.
+6. **`agentic-rag-eval report --agentic-run <id> --baseline-run <id>`** generates `docs/results/RESULTS.md`: tables, per-split 1,000-resample bootstrap confidence intervals, figures from 8.2, human-label agreement and 3 example traces. Missing evidence is reported as unavailable; scripted fake results are clearly marked and never presented as quality measurements.
 7. **Pipeline 8 integration test:** in fake mode, `run` → `metrics` → `report` produces a `RESULTS.md` with every section filled.
+
+**Current blockers to marking 8.3 done:** the 8.1 tracker still lists held-out problem files, real `doc_id` source labels and recorded provider-backed evaluation runs as missing; `qa.jsonl` has no verified `gold_solution` values; and the two-reviewer `judge_labels.jsonl` (30 answers, including 10 hints) has not been supplied. Until these exist, the fake pipeline is validation only and headline scores remain unavailable.
 
 ---
 
