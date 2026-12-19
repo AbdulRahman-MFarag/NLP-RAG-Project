@@ -8,18 +8,22 @@ or "without header" (metadata["display_text"]). That is 3 x 2 = 6 configurations
 
 For each configuration:
   1. clean the documents (clean_documents), then chunk them (chunk_documents)
-  2. embed every chunk with MiniLM (normalize_embeddings=True, so cosine = dot product)
+  2. embed every chunk (unit-length vectors, so cosine = dot product)
   3. clean each query with normalize_text (same cleaning as the documents) and embed it
   4. rank all chunks by cosine, then keep the first chunk of each doc_id: a DOCUMENT ranking
   5. score hit@1, hit@5 and MRR against the hand-labelled documents in real_queries.json
 
-IMPORTANT: production embeds with OpenAI text-embedding-3-small. There was no API key when
-this ran, so this experiment uses sentence-transformers/all-MiniLM-L6-v2 as a stand-in.
-Re-run it with text-embedding-3-small once a key exists.
+Two embedders (--embedder):
+  nvidia   the production model (settings.embed_model, nemotron-3.5-embed-1b) through the same
+           disk cache as agentic-rag-index, so a re-run costs nothing. Needs LLM_API_KEY.
+           Results go to results/nvidia/.
+  minilm   sentence-transformers/all-MiniLM-L6-v2, local and free, the stand-in used before we
+           had an API key. It reads only the first 256 word pieces of each text. Results go to results/.
 
 Run from the repository root:
-    .venv/Scripts/python notebooks/omar/chunking/chunking_experiment.py
-    .venv/Scripts/python notebooks/omar/chunking/chunking_experiment.py --documents-pickle docs.pkl
+    .venv/Scripts/python notebooks/omar/chunking/chunking_experiment.py --embedder nvidia
+    .venv/Scripts/python notebooks/omar/chunking/chunking_experiment.py --embedder minilm
+    add --documents-pickle docs.pkl to skip load_all()
 """
 
 import argparse
@@ -42,6 +46,13 @@ import pandas  # noqa: E402
 from langchain_core.documents import Document  # noqa: E402
 from sentence_transformers import SentenceTransformer  # noqa: E402
 
+from agentic_rag import llm  # noqa: E402
+from agentic_rag.config import settings  # noqa: E402
+from agentic_rag.ingestion.build_index import (  # noqa: E402
+    DEFAULT_CACHE_DIR,
+    embed_in_batches,
+    make_cached_embedder,
+)
 from agentic_rag.ingestion.chunking import chunk_documents  # noqa: E402
 from agentic_rag.ingestion.clean import clean_documents, normalize_text  # noqa: E402
 from agentic_rag.ingestion.loaders import load_all  # noqa: E402
@@ -55,8 +66,72 @@ OVERLAP_SHARE = 0.15  # chunk_overlap = 15% of chunk_size; 150 at 1000 matches c
 HEADER_MODES = ["with header", "without header"]
 TOP_K_VALUES = [1, 5]
 
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-EMBEDDING_BATCH_SIZE = 64
+MINILM_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MINILM_BATCH_SIZE = 64
+
+
+class MiniLMEmbedder:
+    """Local, free stand-in model. It reads only the first max_seq_length word pieces of a text."""
+
+    name = MINILM_MODEL_NAME
+    results_dir = RESULTS_DIR
+
+    def __init__(self) -> None:
+        self.model = SentenceTransformer(MINILM_MODEL_NAME, device="cpu")
+
+    def embed_documents(self, texts: list[str]) -> numpy.ndarray:
+        return self._encode(texts)
+
+    def embed_queries(self, texts: list[str]) -> numpy.ndarray:
+        return self._encode(texts)
+
+    def _encode(self, texts: list[str]) -> numpy.ndarray:
+        return self.model.encode(
+            texts,
+            batch_size=MINILM_BATCH_SIZE,
+            normalize_embeddings=True,
+            show_progress_bar=False,
+            convert_to_numpy=True,
+        )
+
+    def share_over_limit(self, texts: list[str]) -> float:
+        """Share of texts longer than the model's max_seq_length, i.e. cut off before embedding."""
+        over_limit = 0
+        for text in texts:
+            word_piece_count = len(self.model.tokenizer.encode(text, add_special_tokens=True))
+            if word_piece_count > self.model.max_seq_length:
+                over_limit += 1
+        return over_limit / len(texts)
+
+
+class NvidiaEmbedder:
+    """The production embedding model, cached on disk exactly like agentic-rag-index caches it."""
+
+    name = settings.embed_model
+    results_dir = RESULTS_DIR / "nvidia"
+
+    def __init__(self) -> None:
+        self.embeddings = llm.get_embeddings()
+        self.cached = make_cached_embedder(self.embeddings, DEFAULT_CACHE_DIR)
+
+    def embed_documents(self, texts: list[str]) -> numpy.ndarray:
+        return unit_length(numpy.array(embed_in_batches(texts, self.cached)))
+
+    def embed_queries(self, texts: list[str]) -> numpy.ndarray:
+        # embed_query sends input_type="query"; NVIDIA's retrieval models embed questions differently.
+        vectors = []
+        for text in texts:
+            vectors.append(self.embeddings.embed_query(text))
+        return unit_length(numpy.array(vectors))
+
+    def share_over_limit(self, texts: list[str]) -> float:
+        """Our chunks are far below this model's input limit, so none is cut off."""
+        return 0.0
+
+
+def unit_length(vectors: numpy.ndarray) -> numpy.ndarray:
+    """Scale every row to length 1, so a dot product is the cosine similarity."""
+    return vectors / numpy.linalg.norm(vectors, axis=1, keepdims=True)
 
 
 # ---------------------------------------------------------------- metrics (written by hand)
@@ -153,27 +228,6 @@ def texts_to_embed(chunks: list[Document], header_mode: str) -> list[str]:
     return texts
 
 
-def embed_texts(model: SentenceTransformer, texts: list[str]) -> numpy.ndarray:
-    """Embed texts as unit-length vectors, so a dot product is the cosine similarity."""
-    return model.encode(
-        texts,
-        batch_size=EMBEDDING_BATCH_SIZE,
-        normalize_embeddings=True,
-        show_progress_bar=False,
-        convert_to_numpy=True,
-    )
-
-
-def share_over_model_limit(model: SentenceTransformer, texts: list[str]) -> float:
-    """Share of texts longer than the model's max_seq_length, i.e. cut off before embedding."""
-    over_limit = 0
-    for text in texts:
-        word_piece_count = len(model.tokenizer.encode(text, add_special_tokens=True))
-        if word_piece_count > model.max_seq_length:
-            over_limit += 1
-    return over_limit / len(texts)
-
-
 def chunk_ranking_to_document_ranking(
     chunk_order: numpy.ndarray, chunk_doc_ids: list[str]
 ) -> list[str]:
@@ -211,7 +265,7 @@ def chunk_statistics(chunks: list[Document]) -> dict:
 
 
 def evaluate_configuration(
-    model: SentenceTransformer,
+    embedder: MiniLMEmbedder | NvidiaEmbedder,
     chunks: list[Document],
     header_mode: str,
     queries: list[dict],
@@ -224,7 +278,7 @@ def evaluate_configuration(
         chunk_doc_ids.append(chunk.metadata["doc_id"])
 
     start_time = time.perf_counter()
-    chunk_vectors = embed_texts(model, texts)
+    chunk_vectors = embedder.embed_documents(texts)
     embedding_seconds = time.perf_counter() - start_time
 
     hits_by_k: dict[int, list[float]] = {}
@@ -242,7 +296,7 @@ def evaluate_configuration(
 
     row = {
         "embedding_seconds": round(embedding_seconds, 1),
-        "share_over_minilm_limit": round(share_over_model_limit(model, texts), 3),
+        "share_over_model_limit": round(embedder.share_over_limit(texts), 3),
     }
     for k in TOP_K_VALUES:
         row[f"hit@{k}"] = compute_mean(hits_by_k[k])
@@ -258,7 +312,7 @@ def config_label(chunk_size: int, header_mode: str) -> str:
     return f"{chunk_size} {header_mode}"
 
 
-def save_mrr_chart(results: pandas.DataFrame, chart_path: Path) -> None:
+def save_mrr_chart(results: pandas.DataFrame, chart_path: Path, model_name: str) -> None:
     """Grouped bar chart: one group per chunk_size, one bar per header mode."""
     bar_width = 0.38
     bar_colors = {"with header": "#3b6ea8", "without header": "#c9a227"}
@@ -280,7 +334,7 @@ def save_mrr_chart(results: pandas.DataFrame, chart_path: Path) -> None:
     axes.set_xlabel("chunk_size (overlap = 15%)")
     axes.set_ylabel("document-level MRR")
     axes.set_ylim(0, 1.15)  # head room above the bars for the legend
-    axes.set_title(f"Chunking experiment: MRR on 20 real queries ({EMBEDDING_MODEL_NAME.split('/')[1]})")
+    axes.set_title(f"Chunking experiment: MRR on 20 real queries ({model_name.split('/')[1]})")
     axes.legend(frameon=False, loc="upper center", ncol=2)
     axes.spines[["top", "right"]].set_visible(False)
     figure.tight_layout()
@@ -314,6 +368,12 @@ def parse_arguments() -> argparse.Namespace:
         "--documents-pickle",
         help="pickle of the load_all() documents; default: call load_all() (about 2 minutes)",
     )
+    parser.add_argument(
+        "--embedder",
+        choices=["nvidia", "minilm"],
+        default="nvidia",
+        help="nvidia: the production model (needs LLM_API_KEY); minilm: local stand-in",
+    )
     return parser.parse_args()
 
 
@@ -322,7 +382,6 @@ def main() -> None:
     run_metric_sanity_checks()
     arguments = parse_arguments()
     total_start_time = time.perf_counter()
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
     documents = load_documents(arguments.documents_pickle)
     cleaned_documents, cleaning_report = clean_documents(documents)
@@ -330,11 +389,17 @@ def main() -> None:
     queries = load_queries(QUERIES_PATH)
     check_labels_exist(queries, cleaned_documents)
 
-    model = SentenceTransformer(EMBEDDING_MODEL_NAME, device="cpu")
+    if arguments.embedder == "nvidia":
+        embedder = NvidiaEmbedder()
+    else:
+        embedder = MiniLMEmbedder()
+    results_dir = embedder.results_dir
+    results_dir.mkdir(parents=True, exist_ok=True)
+    print(f"embedding model: {embedder.name}", flush=True)
     query_texts = []
     for query in queries:
         query_texts.append(normalize_text(query["query"]))  # the same cleaning as documents
-    query_vectors = embed_texts(model, query_texts)
+    query_vectors = embedder.embed_queries(query_texts)
 
     result_rows = []
     query_ids = []
@@ -347,7 +412,7 @@ def main() -> None:
         stats = chunk_statistics(chunks)
         for header_mode in HEADER_MODES:
             row, rank_by_query = evaluate_configuration(
-                model, chunks, header_mode, queries, query_vectors
+                embedder, chunks, header_mode, queries, query_vectors
             )
             full_row = {
                 "chunk_size": chunk_size,
@@ -369,16 +434,16 @@ def main() -> None:
             )
 
     results = pandas.DataFrame(result_rows)
-    results.to_csv(RESULTS_DIR / "chunking_results.csv", index=False, float_format="%.3f")
-    rank_table.to_csv(RESULTS_DIR / "chunking_per_query_ranks.csv", index=False)
-    save_mrr_chart(results, RESULTS_DIR / "chunking_mrr.png")
+    results.to_csv(results_dir / "chunking_results.csv", index=False, float_format="%.3f")
+    rank_table.to_csv(results_dir / "chunking_per_query_ranks.csv", index=False)
+    save_mrr_chart(results, results_dir / "chunking_mrr.png", embedder.name)
 
     # Winner: highest MRR; ties broken by hit@5, then by fewer chunks (cheaper index).
     ordered = results.sort_values(["mrr", "hit@5", "chunk_count"], ascending=[False, False, True])
     winner = ordered.iloc[0]
     runner_up = ordered.iloc[1]
     winner_column = config_label(int(winner["chunk_size"]), winner["embedded_text"])
-    print("\nResults (also in results/chunking_results.csv):")
+    print(f"\nResults (also in {results_dir.relative_to(EXPERIMENT_DIR)}/chunking_results.csv):")
     print(results.to_string(index=False))
     print(f"\nWinner: {winner_column} (MRR {winner['mrr']:.3f})")
     for row_index in range(1, len(ordered)):

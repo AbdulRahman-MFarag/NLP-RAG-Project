@@ -4,10 +4,39 @@ Script: `notebooks/omar/chunking/chunking_experiment.py`. Queries and labels:
 `notebooks/omar/chunking/real_queries.json`. Raw outputs: `notebooks/omar/chunking/results/`
 (`chunking_results.csv`, `chunking_per_query_ranks.csv`, `chunking_mrr.png`).
 
+## Production-model re-run (2026-12-19)
+
+Embedding model `nvidia/nemotron-3.5-embed-1b` (production, 2048 dimensions, no chunk is
+truncated), corpus parsed after Ziad's parser fixes (PRs #17, #19). Raw outputs:
+`notebooks/omar/chunking/results/nvidia/`. Run:
+`python notebooks/omar/chunking/chunking_experiment.py --embedder nvidia` (about 19 minutes;
+cached vectors make a re-run fast).
+
+| chunk_size | embedded text | chunks | hit@1 | hit@5 | MRR |
+|---:|---|---:|---:|---:|---:|
+| 500 | with header | 12,075 | 1.00 | 1.00 | **1.000** |
+| 500 | without header | 12,075 | 0.80 | 0.95 | 0.875 |
+| 1000 | with header | 7,026 | 0.95 | 1.00 | 0.975 |
+| 1000 | without header | 7,026 | 0.90 | 1.00 | 0.933 |
+| 1500 | with header | 5,078 | 1.00 | 1.00 | **1.000** |
+| 1500 | without header | 5,078 | 1.00 | 1.00 | **1.000** |
+
+Queries not ranked first by every configuration: q01 (Dijkstra), q04 (segment tree), q05
+(Fenwick tree), q06 (`unique_ptr` vs `shared_ptr`). The current default (1000 + header) misses
+only q06 (rank 2).
+
+- The header never hurts and helps most at small sizes (500: 4 queries, 1000: 2 queries).
+- 1500 + header wins the tie-break (fewest chunks among the perfect scores), but by one query
+  over the 1000 default: within noise on 20 queries. Three configurations score perfectly, so
+  this set has hit its ceiling; the 8.1 evaluation set has to decide 1000 vs 1500.
+- Recommendation (see `docs/decisions/2.2-chunking.md`): `CHUNK_SIZE=1500` /
+  `CHUNK_OVERLAP=225`, keeping the header; `config.py` stays at 1000 until the settings owner agrees.
+
+## First run: MiniLM stand-in (2026-12-18)
+
 > **Embedding model:** this run used `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions,
-> 256-word-piece input limit) because there was no OpenAI API key on the machine. Production
-> embeds with `text-embedding-3-small` (8,191-token limit). Re-run this experiment with
-> `text-embedding-3-small` before treating the numbers below as final.
+> 256-word-piece input limit) because there was no API key on the machine. It truncated 45%
+> of the 1000-character chunks; the production-model re-run above supersedes it.
 
 ## Setup
 

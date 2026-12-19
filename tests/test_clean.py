@@ -62,6 +62,20 @@ def test_windows_and_old_mac_line_endings_become_newlines():
     assert normalize_text("one\r\ntwo\rthree") == "one\ntwo\nthree"
 
 
+def test_image_tags_are_removed_outside_code_but_captions_stay():
+    text = (
+        'The tree looks like this:\n\n<figure><img src="https://example.org/tree.svg"\n'
+        'width="500px"/>\n<figcaption>A binary tree</figcaption></figure>\n\n'
+        '```cpp\nstd::string html = "<img src=x>";\n```'
+    )
+
+    cleaned = normalize_text(text)
+
+    assert "https://example.org" not in cleaned
+    assert "<figcaption>A binary tree</figcaption>" in cleaned
+    assert '```cpp\nstd::string html = "<img src=x>";\n```' in cleaned
+
+
 def test_control_characters_are_removed_but_newline_and_tab_are_kept():
     text = "bell\N{ALERT} null\N{NULL} escape\N{ESCAPE}\n\tindented"
 

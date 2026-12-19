@@ -43,6 +43,10 @@ KEPT_CONTROL_CHARACTERS = {"\n", "\t"}
 # One or more spaces or tabs that follow a visible character, i.e. a gap between words.
 # The look-behind (?<=\S) leaves leading indentation alone.
 GAP_BETWEEN_WORDS = re.compile(r"(?<=\S)[ \t]+")
+# A whole line that opens or closes a code fence; the brackets keep it in re.split's output.
+FENCE_LINE = re.compile(r"(^[ \t]*```.*$)", re.MULTILINE)
+# An HTML image tag, possibly spread over several lines (cp-algorithms pages have 89 of them).
+HTML_IMAGE_TAG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 
 
 def unify_line_endings(text: str) -> str:
@@ -70,6 +74,23 @@ def remove_control_characters(text: str) -> str:
 def is_fence_line(line: str) -> bool:
     """True for a line that opens or closes a Markdown code fence, such as ```cpp."""
     return line.lstrip().startswith(CODE_FENCE)
+
+
+def remove_image_tags(text: str) -> str:
+    """Drop HTML <img> tags outside code fences; figure captions and other text stay.
+
+    A text model cannot see the image, and the NVIDIA embedding API rejects chunks that contain
+    these tags ("input rejected by content safety screening").
+    """
+    # re.split with a capturing group: even positions are text, odd positions are fence lines.
+    parts = FENCE_LINE.split(text)
+    inside_code_fence = False
+    for position, part in enumerate(parts):
+        if position % 2 == 1:
+            inside_code_fence = not inside_code_fence
+        elif not inside_code_fence:
+            parts[position] = HTML_IMAGE_TAG.sub("", part)
+    return "".join(parts)
 
 
 def tidy_whitespace(text: str) -> str:
@@ -105,7 +126,8 @@ def normalize_text(text: str) -> str:
          It runs after steps 2 and 3 because removing a character there can bring a
          letter and its accent together; NFC then merges them, so the function is
          idempotent (running it twice gives the same text as running it once).
-      5. Whitespace: trailing spaces are stripped on every line. Outside ``` code
+      5. HTML <img> tags outside code fences are removed (remove_image_tags).
+      6. Whitespace: trailing spaces are stripped on every line. Outside ``` code
          fences, gaps of spaces/tabs between words become one space and 3+ newlines
          become one blank line. Inside code fences, indentation, inner spaces and blank
          lines are never touched.
@@ -121,6 +143,7 @@ def normalize_text(text: str) -> str:
     text = replace_special_characters(text)
     text = remove_control_characters(text)
     text = unicodedata.normalize("NFC", text)
+    text = remove_image_tags(text)
     return tidy_whitespace(text)
 
 
