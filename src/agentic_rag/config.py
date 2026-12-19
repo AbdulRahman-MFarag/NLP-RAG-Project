@@ -46,6 +46,8 @@ class Settings:
     grader_model: str = os.getenv("GRADER_MODEL", os.getenv("MODEL_NAME", DEFAULT_CHAT_MODEL))
     judge_model: str = os.getenv("JUDGE_MODEL", os.getenv("MODEL_NAME", DEFAULT_CHAT_MODEL))
     embed_model: str = os.getenv("EMBED_MODEL", DEFAULT_EMBED_MODEL)
+    embed_api_key: str = os.getenv("EMBED_API_KEY", "")
+    embed_base_url: str | None = os.getenv("EMBED_BASE_URL") or None
     llm_http_retries: int = int(os.getenv("LLM_HTTP_RETRIES", "3"))
     max_retries: int = int(os.getenv("MAX_RETRIES", "2"))
     max_hint_level: int = int(os.getenv("MAX_HINT_LEVEL", "3"))
