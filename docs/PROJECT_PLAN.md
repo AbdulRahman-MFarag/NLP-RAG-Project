@@ -39,7 +39,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Progress tracker
 
-Last updated: 2026-12-19. 20 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Last updated: 2026-12-19. 21 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
 Update this table (and the mark on the stage heading) in the PR that finishes a stage.
 
 | Stage | Owner | Status | PRs | Notes |
@@ -64,9 +64,9 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 6.3 | Ziad | ✅ | #36 | All 7 HITL scenarios on the real graph (gate, clarify, TA revise, 4-turn hint ladder, SQLite restart); docs/hitl.md |
 | 7.1 | Ziad | ✅ | #40, #41 | FastAPI SSE API, scripted fake mode, TestClient contract coverage; ADR: [SSE over WebSockets](decisions/7.1-sse-over-websockets.md). #41: node-event summaries no longer lag one step |
 | 7.2 | Omar | ✅ | #38, #41 | Next.js app on the real API: SSE client, useTutor hook, chat with C++ highlighting and [n] citations, trace panel, GSAP motion |
-| 7.3 | Abdulrahman | ⬜ | - | Pause panels and end-to-end tests; unblocked (the slots and tutor.resume are in page.tsx) |
-| 8.1 | Abdulrahman | 🟡 | - | Eval datasets started: router.jsonl 3 of 60 rows, qa.jsonl 1 of 40; harness not started |
-| 8.2 | Omar | ⬜ | - | Retrieval, routing and latency metrics |
+| 7.3 | Abdulrahman | ✅ | #43 | Clarify, solution-gate and TA review panels; Playwright end-to-end tests |
+| 8.1 | Abdulrahman | 🟡 | #45 | In: router.jsonl (60), qa.jsonl (40), index guard, metadata leakage check, harness (scripted fake runtime only). Missing: held-out problem files, real doc_id source_ids, real-model harness runs |
+| 8.2 | Omar | 🟡 | #44 | Metrics, figures and CLI done; routing results in (docs/results/routing.md). Retrieval, loop and latency numbers need full graph runs and NVIDIA embeddings |
 | 8.3 | Ziad | ⬜ | - | LLM judge, baseline comparison, RESULTS.md |
 | 9.1 | Abdulrahman | ⬜ | - | Docker and compose |
 | 9.2 | Ziad | ⬜ | - | README and architecture docs |
@@ -933,7 +933,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 9. **CI:** add the `web` job (Node 20, `npm ci`, `npm run lint`, `npm run build`).
 10. **ADR:** "Thin streaming client + one hook, no global state library."
 
-### 7.3 Last: Abdulrahman, pause panels and end-to-end tests (Day 18–20) ⬜
+### 7.3 Last: Abdulrahman, pause panels and end-to-end tests (Day 18–20) ✅
 **Waits on:** 7.2 (hard). **Hands off:** a complete, tested web app.
 
 1. **`ClarifyBox.tsx`** (`kind === "clarification"`): shows the original question and `clarifying_question`, a monospace textarea for code or errors, and "Send" → `resume({clarification})`. It's disabled while streaming.
@@ -991,7 +991,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 6. **CLI:** `agentic-rag-eval run --graph agentic --dataset qa [--split held_out]`.
 7. **Tests:** the harness on 3 rows in fake mode produces valid records, auto-resume handles every pause kind, the ladder mode produces 3 hints, and the leakage check fails on a planted duplicate.
 
-### 8.2 Middle: Omar, retrieval, routing and latency metrics (Day 20–22) ⬜
+### 8.2 Middle: Omar, retrieval, routing and latency metrics (Day 20–22) 🟡
 **Waits on:** 8.1 (hard). **Hands off:** `docs/results/metrics.json` and charts in `docs/results/figures/`.
 
 1. **`evaluation/metrics.py`**, pure functions over the run records:
