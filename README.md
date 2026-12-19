@@ -33,6 +33,8 @@ flowchart LR
 
 The UI streams graph events and shows the current trace. The graph routes each turn, retrieves and grades evidence when needed, and pauses on clarification, solution approval, or TA review. SQLite preserves workflow state by thread; FAISS stores the indexed knowledge base.
 
+See [the architecture guide](docs/architecture.md) for the full system and pipeline maps, and [the generated graph](docs/graph_generated.md) for the Mermaid output from the compiled LangGraph workflow.
+
 ## Tutoring modes and learner control
 
 | Mode | What the tutor does |
