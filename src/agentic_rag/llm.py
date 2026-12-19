@@ -86,22 +86,29 @@ def get_llm(role: LLMRole):
 
 def get_embeddings():
     """Embedding model used for BOTH the index and the queries; they must always match."""
-    _require_api_key("embeddings")
-    if settings.llm_provider == "nvidia":
+    embed_api_key = getattr(settings, "embed_api_key", "")
+    embed_base_url = getattr(settings, "embed_base_url", None)
+    api_key = embed_api_key or settings.llm_api_key
+    if not api_key:
+        _require_api_key("embeddings")
+    base_url = embed_base_url or settings.llm_base_url
+    use_nvidia = settings.llm_provider == "nvidia" and not (embed_api_key or embed_base_url)
+    if use_nvidia:
         # NVIDIAEmbeddings sends input_type="passage" for documents and "query" for questions,
         # which NVIDIA's retrieval models need. truncate="END" cuts over-long text instead of
         # failing. It asks the API which models exist when it is created, so it needs the network.
         embeddings = NVIDIAEmbeddings(
             model=settings.embed_model,
-            api_key=settings.llm_api_key,
-            base_url=settings.llm_base_url or NVIDIA_BASE_URL,
+            api_key=api_key,
+            base_url=base_url or NVIDIA_BASE_URL,
             truncate="END",
         )
         return with_request_timeout(embeddings)
     return OpenAIEmbeddings(
         model=settings.embed_model,
-        api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url,
+        api_key=api_key,
+        base_url=base_url,
         max_retries=settings.llm_http_retries,
         timeout=REQUEST_TIMEOUT_SECONDS,
+        check_embedding_ctx_length=not bool(base_url),
     )
