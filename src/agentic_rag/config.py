@@ -22,15 +22,30 @@ def _read_search_type() -> Literal["similarity", "mmr"]:
     return value
 
 
+def _read_llm_provider() -> Literal["nvidia", "openai"]:
+    value = os.getenv("LLM_PROVIDER", "nvidia").strip().lower()
+    if value not in {"nvidia", "openai"}:
+        raise ValueError(f"LLM_PROVIDER must be 'nvidia' or 'openai', got {value!r}")
+    return value
+
+
+# Checked live on 2026-12-19: Nemotron 3 Super and llama-3.2-nv-embedqa-1b-v2 return 410 Gone
+# (end of life); these are their current successors on the NVIDIA API.
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+DEFAULT_CHAT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+DEFAULT_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b"
+
+
 @dataclass(frozen=True)
 class Settings:
+    llm_provider: Literal["nvidia", "openai"] = _read_llm_provider()
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
     llm_base_url: str | None = os.getenv("LLM_BASE_URL") or None
-    model_name: str = os.getenv("MODEL_NAME", "gpt-4o-mini")
-    router_model: str = os.getenv("ROUTER_MODEL", os.getenv("MODEL_NAME", "gpt-4o-mini"))
-    grader_model: str = os.getenv("GRADER_MODEL", os.getenv("MODEL_NAME", "gpt-4o-mini"))
-    judge_model: str = os.getenv("JUDGE_MODEL", os.getenv("MODEL_NAME", "gpt-4o-mini"))
-    embed_model: str = os.getenv("EMBED_MODEL", "text-embedding-3-small")
+    model_name: str = os.getenv("MODEL_NAME", DEFAULT_CHAT_MODEL)
+    router_model: str = os.getenv("ROUTER_MODEL", os.getenv("MODEL_NAME", DEFAULT_CHAT_MODEL))
+    grader_model: str = os.getenv("GRADER_MODEL", os.getenv("MODEL_NAME", DEFAULT_CHAT_MODEL))
+    judge_model: str = os.getenv("JUDGE_MODEL", os.getenv("MODEL_NAME", DEFAULT_CHAT_MODEL))
+    embed_model: str = os.getenv("EMBED_MODEL", DEFAULT_EMBED_MODEL)
     llm_http_retries: int = int(os.getenv("LLM_HTTP_RETRIES", "3"))
     max_retries: int = int(os.getenv("MAX_RETRIES", "2"))
     max_hint_level: int = int(os.getenv("MAX_HINT_LEVEL", "3"))

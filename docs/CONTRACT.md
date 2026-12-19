@@ -1,4 +1,4 @@
-# Shared Contract v1.2
+# Shared Contract v1.3
 
 > **The single source of truth** for every name, type and message that crosses from one person's code into another's. If this file and `PROJECT_PLAN.md` disagree, **this file wins**.
 >
@@ -476,13 +476,14 @@ Read only through `from agentic_rag.config import settings`. The environment var
 
 | Field | Env var | Type | Default |
 |---|---|---|---|
+| `llm_provider` | `LLM_PROVIDER` | `"nvidia"` \| `"openai"` | `nvidia` |
 | `llm_api_key` | `LLM_API_KEY` | str | `""` |
 | `llm_base_url` | `LLM_BASE_URL` | str \| None | `None` |
-| `model_name` | `MODEL_NAME` | str | `gpt-4o-mini` |
+| `model_name` | `MODEL_NAME` | str | `nvidia/nemotron-3.5-super-vl-120b-a12b` |
 | `router_model` | `ROUTER_MODEL` | str | = `model_name` |
 | `grader_model` | `GRADER_MODEL` | str | = `model_name` |
 | `judge_model` | `JUDGE_MODEL` | str | = `model_name` |
-| `embed_model` | `EMBED_MODEL` | str | `text-embedding-3-small` |
+| `embed_model` | `EMBED_MODEL` | str | `nvidia/nemotron-3.5-embed-1b` |
 | `llm_http_retries` | `LLM_HTTP_RETRIES` | int | 3 |
 | `max_retries` | `MAX_RETRIES` | int | 2 |
 | `max_hint_level` | `MAX_HINT_LEVEL` | int | 3 |
@@ -690,3 +691,4 @@ Inside your own nodes and files you can do anything. The contract only covers wh
 | v1.0 | 2026-12-16 | First version |
 | v1.1 | 2026-12-18 | Import `TypedDict`, `Required` and `NotRequired` from `typing_extensions`, not `typing`. Pydantic (used by LangGraph to build the graph's schemas) rejects `typing.TypedDict` on Python 3.11, which we support. No field or type changed. |
 | v1.2 | 2026-12-19 | Contextual header (section 6): skip empty parts and a part equal to the previous one, instead of the f-string that left empty `›  ›` gaps for problems and articles. No field or type changed. |
+| v1.3 | 2026-12-19 | Settings (section 9): new `llm_provider` (default `nvidia`); default chat model `nvidia/nemotron-3.5-super-vl-120b-a12b` and embedding model `nvidia/nemotron-3.5-embed-1b` on the NVIDIA API. `get_llm`/`get_embeddings` keep their signatures; structured output uses function calling. See `docs/decisions/1.1-nvidia-provider.md`. |
