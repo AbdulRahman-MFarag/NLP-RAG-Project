@@ -39,7 +39,7 @@ This is the **only** planning document. It replaces `TEAM_PLAN.md` and `TASKS.md
 
 ## Progress tracker
 
-Last updated: 2026-12-19. 18 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
+Last updated: 2026-12-19. 20 of 27 stages done. ✅ done, 🟡 in progress, ⬜ not started.
 Update this table (and the mark on the stage heading) in the PR that finishes a stage.
 
 | Stage | Owner | Status | PRs | Notes |
@@ -61,10 +61,10 @@ Update this table (and the mark on the stage heading) in the PR that finishes a 
 | 5.3 | Omar | ✅ | #35 | Answer grader (rule-first leak check, then the model), answer loop, pipeline 5 test with real g++ |
 | 6.1 | Omar | ✅ | #27 | SQLite checkpointer, graph_config, get_pending; build_graph() defaults to SQLite |
 | 6.2 | Abdulrahman | ✅ | #32 | TA review pause (approve / edit / revise), deliver raises hint_level after a hint |
-| 6.3 | Ziad | ✅ | - | HITL and multi-turn test suite |
-| 7.1 | Ziad | ✅ | - | FastAPI SSE API, scripted fake mode, TestClient contract coverage; ADR: [SSE over WebSockets](decisions/7.1-sse-over-websockets.md) |
-| 7.2 | Omar | ⬜ | - | Next.js shell, streaming client, trace panel |
-| 7.3 | Abdulrahman | ⬜ | - | Pause panels and end-to-end tests |
+| 6.3 | Ziad | ✅ | #36 | All 7 HITL scenarios on the real graph (gate, clarify, TA revise, 4-turn hint ladder, SQLite restart); docs/hitl.md |
+| 7.1 | Ziad | ✅ | #40, #41 | FastAPI SSE API, scripted fake mode, TestClient contract coverage; ADR: [SSE over WebSockets](decisions/7.1-sse-over-websockets.md). #41: node-event summaries no longer lag one step |
+| 7.2 | Omar | ✅ | #38, #41 | Next.js app on the real API: SSE client, useTutor hook, chat with C++ highlighting and [n] citations, trace panel, GSAP motion |
+| 7.3 | Abdulrahman | ⬜ | - | Pause panels and end-to-end tests; unblocked (the slots and tutor.resume are in page.tsx) |
 | 8.1 | Abdulrahman | 🟡 | - | Eval datasets started: router.jsonl 3 of 60 rows, qa.jsonl 1 of 40; harness not started |
 | 8.2 | Omar | ⬜ | - | Retrieval, routing and latency metrics |
 | 8.3 | Ziad | ⬜ | - | LLM judge, baseline comparison, RESULTS.md |
@@ -905,7 +905,7 @@ Both loops share **one** `retry_count` (max 2), so a question never loops more t
 
 **Done when:** `curl -N -X POST localhost:8000/threads/<id>/messages -H "Content-Type: application/json" -d '{"question":"what is RAII?"}'` streams events live.
 
-### 7.2 Middle: Omar, Next.js shell, streaming client, trace panel (Day 16–19) ⬜
+### 7.2 Middle: Omar, Next.js shell, streaming client, trace panel (Day 16–19) ✅
 **Waits on:** 7.1 (hard to finish; *soft* to start, since the contract is in 3.5). **Hands off:** the `useTutor()` hook and page slots where the pause panels plug in.
 
 1. **Scaffold PR first** (Day 16, so 7.3 can start):
